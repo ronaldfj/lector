@@ -4,7 +4,7 @@
 // suena en bucle una pista vacía para que iOS trate la app como un reproductor.
 
 const SAMPLE_RATE = 8000;
-const SECONDS = 60; // con pistas de pocos segundos, WebKit se atasca al repetirlas
+const TRACK_SECONDS = 60; // con pistas de pocos segundos, WebKit se atasca al repetirlas
 
 let track = null;
 
@@ -20,14 +20,14 @@ export function stopSilentTrack() {
 }
 
 function createTrack() {
-  const audio = new Audio(URL.createObjectURL(createSilentWav()));
+  const audio = new Audio(URL.createObjectURL(createSilentWav(TRACK_SECONDS)));
   audio.loop = true;
   return audio;
 }
 
 /** Archivo WAV mono de 16 bits con todas las muestras a cero. */
-function createSilentWav() {
-  const dataSize = SAMPLE_RATE * SECONDS * 2;
+export function createSilentWav(seconds) {
+  const dataSize = SAMPLE_RATE * seconds * 2;
   const view = new DataView(new ArrayBuffer(44 + dataSize));
   const writeText = (offset, text) =>
     [...text].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)));

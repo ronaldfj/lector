@@ -10,6 +10,9 @@ const DEFAULT_PREFS = {
   voiceByLang: {}, // { es: voiceURI, en: voiceURI }
   hiddenVoices: [], // voiceURI de las voces que no se quieren ver
   positions: {}, // { idDelTexto: posición en caracteres }
+  googleKey: null, // clave de Google Cloud del usuario
+  googleVoices: [], // voces de Google disponibles con esa clave
+  googleUsage: { month: '', characters: 0 },
   lastDocId: null, // texto que se reabre al iniciar
 };
 

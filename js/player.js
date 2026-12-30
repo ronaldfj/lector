@@ -1,21 +1,28 @@
-// Motor de lectura en voz alta. No toca la página: avisa con callbacks.
+// Reproductor: qué frase toca, pausar, saltar y reanudar. No toca la página:
+// avisa con callbacks. El sonido lo ponen SystemSpeech y GoogleSpeech.
 
 import { startSilentTrack, stopSilentTrack } from './silent-mode.js';
+import { GoogleSpeech } from './speech-google.js';
+import { SystemSpeech } from './speech-system.js';
 
 const RESTART_DELAY = 80; // Safari ignora speak() justo después de cancel().
-const START_TIMEOUT = 3500;
-const SYSTEM_LANG = { es: 'es-ES', en: 'en-US' }; // para hablar sin elegir voz
+
+const ERROR_MESSAGES = {
+  'not-allowed': 'Toca reproducir otra vez para activar el audio.',
+  unsupported: 'Este navegador no puede leer en voz alta.',
+  'no-start': 'La voz no responde. Mira «¿No se oye?» en Ajustes.',
+};
 
 export class Player {
   playing = false;
-  status = 'sin usar'; // último resultado de la voz, para el diagnóstico
   index = 0; // frase actual
-  #offset = 0; // posición de la última palabra dentro de la frase
+  status = 'sin usar'; // último resultado de la voz, para el diagnóstico
   #sentences = [];
-  #session = 0; // cambia al parar; invalida los eventos de lecturas anteriores
-  #useSystemVoice = false; // true si la voz elegida no llegó a sonar
-  #utterance = null; // referencia viva: sin ella Safari puede perder los eventos
-  #synth = window.speechSynthesis;
+  #resumePoint = 0; // punto de la frase donde seguir; cada voz lo mide a su manera
+  #session = 0; // cambia al parar; invalida los avisos de lecturas anteriores
+  #useSystemVoice = false; // true si la voz elegida no pudo sonar
+  #system = new SystemSpeech();
+  #google = new GoogleSpeech();
 
   /**
    * @param getVoice    () => voz a utilizar, o null para la del sistema
@@ -25,7 +32,7 @@ export class Player {
    * @param onWord      (inicio, longitud) => palabra que está sonando
    * @param onState     () => empezó o se detuvo la lectura
    * @param onFinish    () => se terminó el texto
-   * @param onError     (mensaje) => no se pudo leer
+   * @param onMessage   (mensaje) => aviso para el usuario
    */
   constructor(options) {
     this.options = options;
@@ -35,26 +42,23 @@ export class Player {
     this.pause();
     this.#sentences = sentences;
     this.index = index;
-    this.#offset = 0;
+    this.#resumePoint = 0;
   }
 
   play() {
     if (!this.#sentences.length) return;
-    const wasBusy = this.#stopSpeech();
-    if (!this.#synth) {
-      this.#fail('Este navegador no puede leer en voz alta.');
-      return;
-    }
+    const mustWait = this.#stopSpeech();
     startSilentTrack();
     this.#setPlaying(true);
     const session = this.#session;
-    this.#afterStop(wasBusy, () => this.#speak(session));
+    this.#afterStop(mustWait, () => this.#speak(session));
   }
 
-  /** Conserva la palabra actual, así que play() sigue desde el mismo punto. */
+  /** Conserva el punto actual, así que play() sigue desde el mismo sitio. */
   pause() {
     this.#stopSpeech();
     stopSilentTrack();
+    if (isGoogle(this.options.getVoice())) this.#setFallback(false); // al reanudar se reintenta
     this.#setPlaying(false);
   }
 
@@ -66,90 +70,85 @@ export class Player {
   goTo(index) {
     if (!this.#sentences.length) return;
     this.index = Math.max(0, Math.min(this.#sentences.length - 1, index));
-    this.#offset = 0;
+    this.#resumePoint = 0;
     this.options.onSentence();
     if (this.playing) this.play();
   }
 
-  /** Aplica una voz o velocidad nueva si se está leyendo. */
-  refresh() {
+  /** Hay que llamarlo al cambiar de voz: repite la frase actual con la nueva. */
+  voiceChanged() {
     this.#useSystemVoice = false;
+    this.#resumePoint = 0;
     if (this.playing) this.play();
   }
 
-  /** iOS corta la voz en segundo plano: al volver se retoma donde iba. */
+  rateChanged() {
+    if (this.playing) this.play();
+  }
+
+  /** iOS puede cortar la voz en segundo plano: al volver se retoma donde iba. */
   recover() {
-    if (this.playing && (!this.#synth.speaking || this.#synth.paused)) this.play();
+    if (this.playing && !this.#system.active && !this.#google.active) this.play();
   }
 
   /** Muestra breve de una voz. */
   preview(voice, text) {
+    const mustWait = this.#stopSpeech();
+    this.pause();
     startSilentTrack();
-    this.#useSystemVoice = false;
-    const wasBusy = this.#stopSpeech();
-    this.#setPlaying(false);
     const session = this.#session;
-    const utterance = this.#createUtterance(text, voice);
-    utterance.onend = utterance.onerror = () => {
-      if (session === this.#session) stopSilentTrack();
+    const ifCurrent = (action) => (...values) => {
+      if (session === this.#session) action(...values);
     };
-    this.#afterStop(wasBusy, () => session === this.#session && this.#synth.speak(utterance));
+    this.#afterStop(mustWait, ifCurrent(() => {
+      this.#engineFor(voice).speak({
+        ...this.#baseRequest(text, voice),
+        onEnd: ifCurrent(stopSilentTrack),
+        onError: ifCurrent((code, message) => this.#fail(code, message)),
+      });
+    }));
   }
 
   #speak(session) {
     if (session !== this.#session) return;
-    const sentence = this.#sentences[this.index];
-    const base = this.#offset;
-    const voice = this.#useSystemVoice ? null : this.options.getVoice();
-    const utterance = this.#createUtterance(sentence.text.slice(base), voice);
-    const isCurrent = () => session === this.#session;
-    let started = false;
-
-    utterance.onstart = () => {
-      started = true;
-      this.status = 'la voz arrancó';
+    const chosen = this.options.getVoice();
+    if (isGoogle(chosen) && !navigator.onLine) this.#setFallback(true);
+    const voice = this.#useSystemVoice ? null : chosen;
+    const ifCurrent = (action) => (...values) => {
+      if (session === this.#session) action(...values);
     };
-
-    utterance.onboundary = (event) => {
-      started = true;
-      if (!isCurrent() || event.name === 'sentence') return;
-      this.#offset = base + event.charIndex;
-      const word = sentence.text.slice(this.#offset).match(/^\S+/)?.[0] ?? '';
-      this.options.onWord(this.#offset, event.charLength || word.length);
-    };
-
-    utterance.onend = () => {
-      if (isCurrent()) this.#advance(session);
-    };
-
-    utterance.onerror = (event) => {
-      if (!isCurrent() || document.hidden) return; // en segundo plano actúa recover()
-      this.status = `error: ${event.error}`;
-      if (event.error === 'interrupted' || event.error === 'canceled') this.pause();
-      else if (event.error === 'not-allowed') this.#fail('Toca reproducir otra vez para activar el audio.');
-      else this.#fail('Esa voz falló. Elige otra en Ajustes.');
-    };
-
-    this.#synth.speak(utterance);
-    setTimeout(() => {
-      const stuck = isCurrent() && this.#utterance === utterance && !started;
-      if (stuck && !document.hidden) this.#handleStuckVoice(voice);
-    }, START_TIMEOUT);
+    this.#engineFor(voice).speak({
+      ...this.#baseRequest(this.#sentences[this.index].text, voice),
+      from: this.#resumePoint,
+      nextText: this.#sentences[this.index + 1]?.text,
+      onStart: ifCurrent(() => (this.status = 'la voz arrancó')),
+      onProgress: ifCurrent((point) => (this.#resumePoint = point)),
+      onWord: ifCurrent(this.options.onWord),
+      onEnd: ifCurrent(() => this.#advance(session)),
+      onError: ifCurrent((code, message) => this.#handleError(code, message, voice)),
+    });
   }
 
-  /** Si la voz elegida no arranca, prueba una vez con la del sistema. */
-  #handleStuckVoice(voice) {
-    this.status = `${voice?.name ?? 'la voz del sistema'} no arrancó`;
-    if (voice) {
-      this.#useSystemVoice = true;
-      this.play();
-    } else {
-      this.#fail('La voz no responde. Mira «¿No se oye?» en Ajustes.');
-    }
+  #baseRequest(text, voice) {
+    const ignore = () => {};
+    return {
+      text,
+      voice,
+      lang: this.options.getLang(),
+      rate: this.options.getRate(),
+      from: 0,
+      onStart: ignore,
+      onProgress: ignore,
+      onWord: ignore,
+    };
+  }
+
+  #engineFor(voice) {
+    return isGoogle(voice) ? this.#google : this.#system;
   }
 
   #advance(session) {
-    this.#offset = 0;
+    this.#resumePoint = 0;
     if (this.index + 1 < this.#sentences.length) {
       this.index++;
       this.options.onSentence();
@@ -161,26 +160,47 @@ export class Player {
     this.options.onFinish();
   }
 
-  #createUtterance(text, voice) {
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang ?? SYSTEM_LANG[this.options.getLang()];
-    utterance.rate = this.options.getRate();
-    this.#utterance = utterance;
-    return utterance;
+  #handleError(code, message, voice) {
+    if (code === 'interrupted' || code === 'canceled') {
+      this.pause();
+      return;
+    }
+    // La voz elegida no arranca o no hay internet: se sigue con la del sistema.
+    if (voice && (code === 'no-start' || code === 'offline')) {
+      this.status = `${voice.name} no arrancó (${code})`;
+      this.#setFallback(true);
+      this.play();
+      return;
+    }
+    // En segundo plano iOS puede negarse a iniciar audio: recover() lo retoma.
+    if (code === 'not-allowed' && document.hidden) return;
+    this.#fail(code, message);
   }
 
-  /** Detiene la voz y dice si había algo sonando. */
+  #fail(code, message) {
+    this.status = `error: ${code}`;
+    this.pause();
+    this.options.onMessage(ERROR_MESSAGES[code] ?? (message || 'Esa voz falló. Elige otra en Ajustes.'));
+  }
+
+  #setFallback(useSystemVoice) {
+    if (this.#useSystemVoice === useSystemVoice) return;
+    this.#useSystemVoice = useSystemVoice;
+    this.#resumePoint = 0; // cada voz mide el punto de reanudación de otra forma
+    if (useSystemVoice && isGoogle(this.options.getVoice())) {
+      this.options.onMessage('Sin conexión con Google: sigo con la voz del iPhone.');
+    }
+  }
+
   #stopSpeech() {
     this.#session++;
-    const wasBusy = Boolean(this.#synth?.speaking || this.#synth?.pending);
-    if (wasBusy) this.#synth.cancel();
-    return wasBusy;
+    this.#google.stop();
+    return this.#system.stop();
   }
 
   /** Si no sonaba nada, actúa ya: iOS exige que la primera voz salga dentro del toque. */
-  #afterStop(wasBusy, action) {
-    if (wasBusy) setTimeout(action, RESTART_DELAY);
+  #afterStop(mustWait, action) {
+    if (mustWait) setTimeout(action, RESTART_DELAY);
     else action();
   }
 
@@ -189,9 +209,6 @@ export class Player {
     this.playing = playing;
     this.options.onState();
   }
-
-  #fail(message) {
-    this.pause();
-    this.options.onError(message);
-  }
 }
+
+const isGoogle = (voice) => voice?.engine === 'google';

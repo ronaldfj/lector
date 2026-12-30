@@ -112,6 +112,24 @@
       </ol>
       <p id="diagnosis" class="hint"></p>
     </details>
+    <details id="googleSetup">
+      <summary>Añadir voces de Google</summary>
+      <p>Suenan más naturales. Necesitan internet y una clave de Google Cloud, y tus textos se envían a Google.</p>
+      <ol>
+        <li>En <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener">Google Cloud</a>, crea un proyecto con facturación.</li>
+        <li><a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Activa Text-to-Speech</a>.</li>
+        <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Crea una clave de API</a> y pégala aquí.</li>
+      </ol>
+      <form id="googleForm">
+        <input id="googleKey" aria-label="Clave de Google Cloud" placeholder="Pega aquí la clave" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button id="googleConnect" class="button primary">Conectar</button>
+      </form>
+      <p class="hint">La clave se guarda solo en este dispositivo.</p>
+    </details>
+    <div id="googleAccount" class="setting" hidden>
+      <span>Voces de Google<small id="googleUsage"></small></span>
+      <button id="googleDisconnect" class="text-button">Desconectar</button>
+    </div>
     <div id="voiceList"></div>
     <button id="restoreVoices" class="text-button" hidden></button>
     <p class="hint">En el iPhone puedes descargar más voces en Ajustes › Accesibilidad, en el apartado de lectura en voz alta. Safari no siempre las muestra todas.</p>

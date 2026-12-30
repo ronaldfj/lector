@@ -29,7 +29,7 @@ export class ReaderView {
       onWord: (start, length) => this.textView.highlightWord(start, length),
       onState: () => this.#showPlaying(),
       onFinish: () => this.#finish(),
-      onError: (message) => showToast(message),
+      onMessage: (message) => showToast(message),
     });
     this.#bindControls();
   }
@@ -60,14 +60,12 @@ export class ReaderView {
     this.player.toggle();
   }
 
-  /** Actualiza la pantalla y la voz tras cambiar un ajuste. */
-  applySettings({ restartSpeech = false } = {}) {
+  /** Actualiza la pantalla tras cambiar un ajuste. */
+  applySettings() {
     document.body.style.setProperty('--font-size', `${prefs.fontSize}px`);
     $('cycleRate').textContent = formatRate(prefs.rate);
     $('cycleRate').setAttribute('aria-label', `Velocidad ${formatRate(prefs.rate)}. Tocar para cambiar`);
-    if (!this.#doc) return;
-    this.#showProgress();
-    if (restartSpeech) this.player.refresh();
+    if (this.#doc) this.#showProgress();
   }
 
   #bindControls() {

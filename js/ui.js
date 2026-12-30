@@ -27,6 +27,8 @@ export function showToast(message, { action, duration = 5000 } = {}) {
     toast.append(el('button', { type: 'button', onclick }, action.label));
   }
   toast.hidden = false;
+  // Un <dialog> abierto tapa todo lo demás: el aviso se muestra dentro de él.
+  (document.querySelector('dialog[open]') ?? document.body).append(toast);
   clearTimeout(toastTimer);
   if (duration) toastTimer = setTimeout(hideToast, duration);
 }
