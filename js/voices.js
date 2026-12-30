@@ -1,4 +1,7 @@
-// Qué voces mostrar, en qué orden y cuál usar.
+// Qué voces mostrar, en qué orden y cuál usar. Cada idioma tiene su voz elegida.
+//
+// Si hay una voz natural descargada para un idioma, las de Apple de ese idioma
+// no se ofrecen: se callan con el modo silencio y al apagar la pantalla.
 
 import { isDownloaded, NATURAL_VOICES } from './natural-voices.js';
 import { prefs, savePrefs } from './storage.js';
@@ -15,7 +18,6 @@ const isHidden = (voice) => prefs.hiddenVoices.includes(voice.voiceURI);
 const languageTag = (voice) => voice.lang.replace('_', '-');
 
 const systemVoices = () => window.speechSynthesis?.getVoices() ?? [];
-const allVoices = () => [...NATURAL_VOICES.filter(isDownloaded), ...systemVoices()];
 
 /** Primero las de alta calidad y después las del país del usuario. */
 function score(voice) {
@@ -23,6 +25,12 @@ function score(voice) {
 }
 
 const speaks = (voice, lang) => languageTag(voice).toLowerCase().startsWith(lang);
+
+/** Idioma de una voz sin el país: 'es', 'en'… */
+export const voiceLanguage = (voice) => languageTag(voice).split('-')[0].toLowerCase();
+
+const naturalVoicesFor = (lang) =>
+  NATURAL_VOICES.filter((voice) => isDownloaded(voice) && speaks(voice, lang));
 
 function systemVoicesFor(lang) {
   const inLanguage = systemVoices().filter((voice) => speaks(voice, lang));
@@ -32,26 +40,34 @@ function systemVoicesFor(lang) {
   return usable.sort((a, b) => score(b) - score(a));
 }
 
-/** Voces del sistema para el selector: primero el idioma del texto y después el otro. */
-export function voiceGroups(lang) {
-  const other = lang === 'es' ? 'en' : 'es';
-  return [lang, other]
-    .map((code) => (
-      { label: `Voces de Apple en ${LANGUAGE_NAMES[code]}`, voices: systemVoicesFor(code) }
-    ))
+/** Voces que se pueden usar para leer en ese idioma. */
+function voicesFor(lang) {
+  const natural = naturalVoicesFor(lang);
+  return natural.length ? natural : systemVoicesFor(lang);
+}
+
+/** Voces de Apple para el selector, en los idiomas que no tienen una natural. */
+export function appleVoiceGroups() {
+  return Object.entries(LANGUAGE_NAMES)
+    .filter(([lang]) => !naturalVoicesFor(lang).length)
+    .map(([lang, name]) => ({ label: `Voces de Apple en ${name}`, voices: systemVoicesFor(lang) }))
     .filter((group) => group.voices.length);
 }
 
 export const countSystemVoices = () => systemVoices().length;
 
-/** Voz elegida para ese idioma o, si no hay, la mejor del dispositivo. */
+/** Voz elegida para ese idioma o, si no hay, la primera disponible. */
 export function currentVoice(lang) {
-  const chosen = allVoices().find((voice) => voice.voiceURI === prefs.voiceByLang[lang]);
-  return chosen ?? systemVoicesFor(lang)[0] ?? null;
+  const voices = voicesFor(lang);
+  return voices.find((voice) => voice.voiceURI === prefs.voiceByLang[lang]) ?? voices[0] ?? null;
 }
 
-export function chooseVoice(lang, voice) {
-  prefs.voiceByLang[lang] = voice.voiceURI;
+export const isCurrentVoice = (voice) =>
+  currentVoice(voiceLanguage(voice))?.voiceURI === voice.voiceURI;
+
+/** La elige para los textos en el idioma de la voz. */
+export function chooseVoice(voice) {
+  prefs.voiceByLang[voiceLanguage(voice)] = voice.voiceURI;
   savePrefs();
 }
 

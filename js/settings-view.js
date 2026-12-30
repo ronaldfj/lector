@@ -8,7 +8,8 @@ import {
   deleteVoice, downloadSize, downloadVoice, isDownloaded, NATURAL_VOICES,
 } from './natural-voices.js';
 import {
-  chooseVoice, countSystemVoices, currentVoice, describeVoice, hideVoice, restoreVoices, voiceGroups,
+  appleVoiceGroups, chooseVoice, countSystemVoices, currentVoice, describeVoice, hideVoice, isCurrentVoice,
+  restoreVoices, voiceLanguage,
 } from './voices.js';
 
 const RATE = { min: 0.5, max: 2.5, step: 0.1 };
@@ -55,10 +56,9 @@ export class SettingsView {
   }
 
   #renderNaturalVoices() {
-    const selected = currentVoice(this.reader.lang);
     $('naturalVoices').replaceChildren(
       ...NATURAL_VOICES.map((voice) =>
-        isDownloaded(voice) ? this.#createVoiceRow(voice, selected) : this.#createDownloadRow(voice),
+        isDownloaded(voice) ? this.#createVoiceRow(voice) : this.#createDownloadRow(voice),
       ),
     );
   }
@@ -76,30 +76,29 @@ export class SettingsView {
   }
 
   #renderVoices() {
-    const groups = voiceGroups(this.reader.lang);
-    const selected = currentVoice(this.reader.lang);
-    const sections = groups.map((group) => this.#createVoiceGroup(group, selected));
-    $('voiceList').replaceChildren(...(sections.length ? sections : ['Se usará la voz del sistema.']));
+    const groups = appleVoiceGroups();
+    $('voiceList').replaceChildren(...groups.map((group) => this.#createVoiceGroup(group)));
+    $('appleHint').hidden = !groups.length;
 
-    const voiceName = selected?.name ?? 'la del sistema';
+    const voiceName = currentVoice(this.reader.lang)?.name ?? 'la del sistema';
     $('diagnosis').textContent = `Diagnóstico: ${countSystemVoices()} voces · ${voiceName} · ${this.reader.player.status}`;
 
     const hidden = prefs.hiddenVoices.length;
-    $('restoreVoices').hidden = hidden === 0;
+    $('restoreVoices').hidden = hidden === 0 || !groups.length;
     $('restoreVoices').textContent = `Mostrar voces ocultas (${hidden})`;
   }
 
-  #createVoiceGroup({ label, voices }, selected) {
-    return el('section', {}, el('h3', {}, label), ...voices.map((voice) => this.#createVoiceRow(voice, selected)));
+  #createVoiceGroup({ label, voices }) {
+    return el('section', {}, el('h3', {}, label), ...voices.map((voice) => this.#createVoiceRow(voice)));
   }
 
-  #createVoiceRow(voice, selected) {
+  #createVoiceRow(voice) {
     const choose = el(
       'button',
       { className: 'voice-choose', onclick: () => this.#selectVoice(voice) },
       el('span', {}, voice.name, el('small', {}, describeVoice(voice))),
     );
-    choose.setAttribute('aria-pressed', voice.voiceURI === selected?.voiceURI);
+    choose.setAttribute('aria-pressed', isCurrentVoice(voice));
 
     return el('div', { className: 'voice' }, choose, this.#createRemoveButton(voice));
   }
@@ -114,21 +113,26 @@ export class SettingsView {
     return button;
   }
 
+  /** Hace un cambio en las voces y, si afecta a la lectura actual, lo aplica. */
+  async #changeVoices(change) {
+    const previous = currentVoice(this.reader.lang)?.voiceURI;
+    await change();
+    if (previous !== currentVoice(this.reader.lang)?.voiceURI) this.reader.player.voiceChanged();
+    this.render();
+  }
+
   /** Si se está leyendo, continúa con la voz nueva; si no, suena una muestra. */
   #selectVoice(voice) {
-    chooseVoice(this.reader.lang, voice);
-    this.render();
     const { player } = this.reader;
+    const lang = voiceLanguage(voice);
     const wasPlaying = player.playing;
-    player.voiceChanged();
-    if (!wasPlaying) player.preview(voice, voice.lang.startsWith('en') ? SAMPLES.en : SAMPLES.es);
+    this.#changeVoices(() => chooseVoice(voice));
+    if (!wasPlaying) player.preview(voice, SAMPLES[lang] ?? SAMPLES.es);
+    else if (lang !== this.reader.lang) showToast(`${voice.name} se usará en los textos en su idioma.`);
   }
 
   #hideVoice(voice) {
-    const wasSelected = voice.voiceURI === currentVoice(this.reader.lang)?.voiceURI;
-    hideVoice(voice);
-    this.render();
-    if (wasSelected) this.reader.player.voiceChanged();
+    this.#changeVoices(() => hideVoice(voice));
   }
 
   async #download(voice) {
@@ -140,8 +144,7 @@ export class SettingsView {
         $('downloadProgress').textContent = `${percent} %`;
       });
       this.downloading = null;
-      chooseVoice('es', voice);
-      this.reader.player.voiceChanged();
+      this.#changeVoices(() => chooseVoice(voice));
       showToast(`${voice.name} está lista.`);
     } catch (error) {
       console.error(error);
@@ -151,11 +154,8 @@ export class SettingsView {
     this.render();
   }
 
-  async #deleteVoice(voice) {
-    const previous = currentVoice(this.reader.lang);
-    await deleteVoice(voice).catch(console.error);
-    if (previous !== currentVoice(this.reader.lang)) this.reader.player.voiceChanged();
-    this.render();
+  #deleteVoice(voice) {
+    this.#changeVoices(() => deleteVoice(voice).catch(console.error));
   }
 
   async #checkUpdate() {

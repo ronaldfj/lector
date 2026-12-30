@@ -37,6 +37,7 @@ export const NATURAL_VOICES = [
   createVoice('es_ES-sharvard-medium', 'Sharvard, mujer', 'es-ES', 'es/es_ES/sharvard/medium', 76_753_841, 1),
   createVoice('es_MX-claude-high', 'Natural de México', 'es-MX', 'es/es_MX/claude/high', 63_122_309),
   createVoice('es_MX-ald-medium', 'Ald', 'es-MX', 'es/es_MX/ald/medium', 63_221_984),
+  createVoice('en_US-ljspeech-medium', 'Natural de EE. UU.', 'en-US', 'en/en_US/ljspeech/medium', 63_531_379),
 ];
 
 // --- Descarga ---
