@@ -35,7 +35,8 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 | `js/player.js` | Reproductor: frase actual, pausa y saltos |
 | `js/silent-track.js` | Evitar que iOS suspenda la app entre frases |
 | `js/speech-system.js` | Voz de Apple |
-| `js/speech-audio.js` | Voz natural: reproduce el audio de cada frase |
+| `js/speech-audio.js` | Voces naturales y de Google: reproduce el audio de cada frase |
+| `js/google-voices.js` | Voces de Google Cloud y su tope mensual |
 | `js/natural-voices.js` | Descargar voces naturales y generar su audio |
 | `js/natural-worker.js` | Hilo que ejecuta el modelo de voz |
 | `js/wav.js` | Crear archivos de sonido |
@@ -67,6 +68,12 @@ Son voces libres de [Piper](https://huggingface.co/rhasspy/piper-voices) que gen
 | Voz `es_MX-ald-medium` | [Unlicense](http://unlicense.org) |
 | [piper-wasm](https://www.npmjs.com/package/@diffusionstudio/piper-wasm) 1.0.0 (`piper_phonemize`) | MIT; incluye [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL 3.0 |
 | ONNX Runtime Web 1.18.0 | MIT |
+
+## Voces de Google
+
+Son opcionales. Cada persona conecta en Ajustes su clave de un proyecto de Google Cloud o Firebase con facturación. **Nunca escribas una clave en el código: el repositorio es público.** Conviene restringirla a la API Cloud Text-to-Speech y a la web `https://ronaldfj.github.io/*`.
+
+`js/google-voices.js` corta el uso al 90 % de la [cuota gratuita](https://cloud.google.com/text-to-speech/pricing) de cada mes. Solo cuenta lo que gasta cada dispositivo.
 
 ## Límites de iOS
 

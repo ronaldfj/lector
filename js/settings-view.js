@@ -3,13 +3,14 @@
 import { $, bindSheet, el, showToast } from './ui.js';
 import { prefs, requestPersistence, savePrefs } from './storage.js';
 import { formatRate } from './text.js';
+import { connectGoogle, disconnectGoogle, isGoogleConnected, MONTHLY_LIMIT, monthlyUsage } from './google-voices.js';
 import { installUpdate, VERSION } from './updates.js';
 import {
   deleteVoice, downloadSize, downloadVoice, isDownloaded, NATURAL_VOICES,
 } from './natural-voices.js';
 import {
-  appleVoiceGroups, chooseVoice, countSystemVoices, currentVoice, describeVoice, hideVoice, isCurrentVoice,
-  restoreVoices, voiceLanguage,
+  appleVoiceGroups, chooseVoice, countSystemVoices, currentVoice, describeVoice, googleVoiceGroups,
+  hideVoice, isCurrentVoice, restoreVoices, voiceLanguage,
 } from './voices.js';
 
 const RATE = { min: 0.5, max: 2.5, step: 0.1 };
@@ -24,6 +25,7 @@ export class SettingsView {
   constructor(reader) {
     this.reader = reader;
     this.downloading = null; // voz natural que se está descargando
+    this.openGroups = new Set(); // grupos de voces de Google desplegados
     $('openSettings').onclick = () => this.open();
     bindSheet($('settings'), $('closeSettings'));
     $('slower').onclick = () => this.#setRate(prefs.rate - RATE.step);
@@ -33,6 +35,11 @@ export class SettingsView {
     $('largerText').onclick = () => this.#setFontSize(prefs.fontSize + FONT.step);
     $('version').textContent = `Versión ${VERSION}`;
     $('checkUpdate').onclick = () => this.#checkUpdate();
+    $('googleForm').onsubmit = (event) => {
+      event.preventDefault(); // evita que se recargue la página
+      this.#connectGoogle();
+    };
+    $('googleDisconnect').onclick = () => this.#changeVoices(disconnectGoogle);
     $('restoreVoices').onclick = () => {
       restoreVoices();
       this.render();
@@ -52,6 +59,7 @@ export class SettingsView {
     $('smallerText').disabled = prefs.fontSize <= FONT.min;
     $('largerText').disabled = prefs.fontSize >= FONT.max;
     this.#renderNaturalVoices();
+    this.#renderGoogleVoices();
     this.#renderVoices();
   }
 
@@ -61,6 +69,27 @@ export class SettingsView {
         isDownloaded(voice) ? this.#createVoiceRow(voice) : this.#createDownloadRow(voice),
       ),
     );
+  }
+
+  #renderGoogleVoices() {
+    const connected = isGoogleConnected();
+    $('googleSetup').hidden = connected;
+    $('googleAccount').hidden = !connected;
+    const [used, limit] = [monthlyUsage(), MONTHLY_LIMIT].map((number) => number.toLocaleString('es'));
+    $('googleUsage').textContent = `${used} de ${limit} caracteres`;
+    $('googleVoices').replaceChildren(...googleVoiceGroups().map((group) => this.#createGoogleGroup(group)));
+  }
+
+  /** Son muchas voces: cada grupo se puede plegar y se recuerda si estaba abierto. */
+  #createGoogleGroup({ label, voices }) {
+    const rows = voices.map((voice) => this.#createVoiceRow(voice));
+    const group = el('details', {}, el('summary', {}, `${label} (${voices.length})`), ...rows);
+    group.open = this.openGroups.has(label) || voices.some(isCurrentVoice);
+    group.ontoggle = () => {
+      if (group.open) this.openGroups.add(label);
+      else this.openGroups.delete(label);
+    };
+    return group;
   }
 
   #createDownloadRow(voice) {
@@ -84,7 +113,7 @@ export class SettingsView {
     $('diagnosis').textContent = `Diagnóstico: ${countSystemVoices()} voces · ${voiceName} · ${this.reader.player.status}`;
 
     const hidden = prefs.hiddenVoices.length;
-    $('restoreVoices').hidden = hidden === 0 || !groups.length;
+    $('restoreVoices').hidden = hidden === 0;
     $('restoreVoices').textContent = `Mostrar voces ocultas (${hidden})`;
   }
 
@@ -133,6 +162,21 @@ export class SettingsView {
 
   #hideVoice(voice) {
     this.#changeVoices(() => hideVoice(voice));
+  }
+
+  async #connectGoogle() {
+    const key = $('googleKey').value.trim();
+    if (!key) return;
+    $('googleConnect').disabled = true;
+    try {
+      await connectGoogle(key);
+      $('googleKey').value = '';
+      this.render();
+      showToast('Conectado. Elige una voz de Google en la lista.');
+    } catch (error) {
+      showToast(error.message, { duration: 9000 });
+    }
+    $('googleConnect').disabled = false;
   }
 
   async #download(voice) {

@@ -40,10 +40,25 @@ function systemVoicesFor(lang) {
   return usable.sort((a, b) => score(b) - score(a));
 }
 
-/** Voces que se pueden usar para leer en ese idioma. */
-function voicesFor(lang) {
-  const natural = naturalVoicesFor(lang);
-  return natural.length ? natural : systemVoicesFor(lang);
+const googleVoicesFor = (lang) =>
+  prefs.googleVoices.filter((voice) => speaks(voice, lang) && !isHidden(voice));
+
+/**
+ * Voces para leer en ese idioma. Las de Google van al final: solo se usan si se
+ * eligen, porque gastan la cuota gratuita.
+ */
+function voicesFor(lang, excludedEngines) {
+  const natural = excludedEngines.has('natural') ? [] : naturalVoicesFor(lang);
+  const apple = excludedEngines.has('apple') ? [] : systemVoicesFor(lang);
+  const google = excludedEngines.has('google') ? [] : googleVoicesFor(lang);
+  return [...(natural.length ? natural : apple), ...google];
+}
+
+/** Voces de Google para el selector, por idioma. */
+export function googleVoiceGroups() {
+  return Object.entries(LANGUAGE_NAMES)
+    .map(([lang, name]) => ({ label: `Google HD en ${name}`, voices: googleVoicesFor(lang) }))
+    .filter((group) => group.voices.length);
 }
 
 /** Voces de Apple para el selector, en los idiomas que no tienen una natural. */
@@ -56,10 +71,15 @@ export function appleVoiceGroups() {
 
 export const countSystemVoices = () => systemVoices().length;
 
-/** Voz elegida para ese idioma o, si no hay, la primera disponible. */
-export function currentVoice(lang) {
-  const voices = voicesFor(lang);
-  return voices.find((voice) => voice.voiceURI === prefs.voiceByLang[lang]) ?? voices[0] ?? null;
+/**
+ * Voz elegida para ese idioma o, si no hay, la primera disponible.
+ * @param excludedEngines tipos de voz que han fallado: 'google', 'natural' o 'apple'
+ */
+export function currentVoice(lang, excludedEngines = new Set()) {
+  const voices = voicesFor(lang, excludedEngines);
+  const chosen = voices.find((voice) => voice.voiceURI === prefs.voiceByLang[lang]);
+  const automatic = voices.find((voice) => voice.engine !== 'google');
+  return chosen ?? automatic ?? null;
 }
 
 export const isCurrentVoice = (voice) =>
@@ -92,5 +112,6 @@ export function describeVoice(voice) {
   } catch {
     // Etiqueta de idioma no estándar: se muestra tal cual.
   }
+  if (voice.engine === 'google') return [language, voice.gender].filter(Boolean).join(' · ');
   return voice.localService ? language : `${language} · en línea: envía el texto al proveedor`;
 }

@@ -13,6 +13,9 @@ const ERROR_MESSAGES = {
   'no-start': 'La voz no responde. Mira «¿No se oye?» en Ajustes.',
 };
 
+// Fallos que no son culpa de la voz: cambiarla no serviría de nada.
+const PLAYBACK_ERRORS = ['not-allowed', 'unsupported'];
+
 export class Player {
   playing = false;
   index = 0; // frase actual
@@ -20,12 +23,13 @@ export class Player {
   #sentences = [];
   #resumePoint = 0; // punto de la frase donde seguir; cada voz lo mide a su manera
   #session = 0; // cambia al parar; invalida los avisos de lecturas anteriores
-  #useSystemVoice = false; // true si la voz elegida no pudo sonar
+  #failedEngines = new Set(); // tipos de voz que no pudieron sonar y no se reintentan
+  #wasOffline = false; // Google falló por falta de conexión
   #system = new SystemSpeech();
-  #natural = new AudioSpeech();
+  #audio = new AudioSpeech(); // voces naturales y de Google
 
   /**
-   * @param getVoice    () => voz a utilizar, o null para la del sistema
+   * @param getVoice    (tipos excluidos) => voz a utilizar, o null para la del sistema
    * @param getLang     () => idioma del texto: 'es' o 'en'
    * @param getRate     () => velocidad
    * @param onSentence  () => cambió la frase actual
@@ -40,6 +44,7 @@ export class Player {
 
   load(sentences, index) {
     this.pause();
+    this.#failedEngines.clear();
     this.#sentences = sentences;
     this.index = index;
     this.#resumePoint = 0;
@@ -57,6 +62,8 @@ export class Player {
   /** Conserva el punto actual, así que play() sigue desde el mismo sitio. */
   pause() {
     this.#stopSpeech();
+    if (this.#wasOffline) this.#failedEngines.delete('google'); // quizá ya hay conexión
+    this.#wasOffline = false;
     this.#setPlaying(false);
   }
 
@@ -75,7 +82,7 @@ export class Player {
 
   /** Hay que llamarlo al cambiar de voz: repite la frase actual con la nueva. */
   voiceChanged() {
-    this.#useSystemVoice = false;
+    this.#failedEngines.clear();
     this.#resumePoint = 0;
     if (this.playing) this.play();
   }
@@ -86,7 +93,7 @@ export class Player {
 
   /** iOS puede cortar la voz en segundo plano: al volver se retoma donde iba. */
   recover() {
-    if (this.playing && !this.#system.active && !this.#natural.active) this.play();
+    if (this.playing && !this.#system.active && !this.#audio.active) this.play();
   }
 
   /** Muestra breve de una voz. */
@@ -101,14 +108,14 @@ export class Player {
       this.#engineFor(voice).speak({
         ...this.#baseRequest(text, voice),
         onEnd: ifCurrent(() => this.pause()),
-        onError: ifCurrent((code) => this.#fail(code)),
+        onError: ifCurrent((code, message) => this.#fail(code, message)),
       });
     }));
   }
 
   #speak(session) {
     if (session !== this.#session) return;
-    const voice = this.#useSystemVoice ? null : this.options.getVoice();
+    const voice = this.options.getVoice(this.#failedEngines);
     const ifCurrent = (action) => (...values) => {
       if (session === this.#session) action(...values);
     };
@@ -120,15 +127,18 @@ export class Player {
       onProgress: ifCurrent((point) => (this.#resumePoint = point)),
       onWord: ifCurrent(this.options.onWord),
       onEnd: ifCurrent(() => this.#advance(session)),
-      onError: ifCurrent((code) => this.#handleError(code, voice)),
+      onError: ifCurrent((code, message) => this.#handleError(code, message, voice)),
     });
   }
 
-  /** Genera ya la primera frase para que reproducir responda al instante. */
+  /**
+   * Genera ya la primera frase para que reproducir responda al instante.
+   * Con Google no: gastaría caracteres solo por abrir un texto.
+   */
   #prepare() {
-    const voice = this.options.getVoice();
-    if (!isNatural(voice) || !this.#sentences.length) return;
-    this.#natural.prepare(voice, this.#sentences[this.index].text, this.#nextTexts()).catch((error) => {
+    const voice = this.options.getVoice(this.#failedEngines);
+    if (voice?.engine !== 'natural' || !this.#sentences.length) return;
+    this.#audio.prepare(voice, this.#sentences[this.index].text, this.#nextTexts()).catch((error) => {
       if (error.missing) this.options.onMessage('El iPhone borró la voz natural. Descárgala de nuevo en Ajustes.');
     });
   }
@@ -152,7 +162,7 @@ export class Player {
   }
 
   #engineFor(voice) {
-    return isNatural(voice) ? this.#natural : this.#system;
+    return voice?.engine ? this.#audio : this.#system;
   }
 
   #advance(session) {
@@ -168,34 +178,40 @@ export class Player {
     this.options.onFinish();
   }
 
-  #handleError(code, voice) {
+  #handleError(code, message, voice) {
     if (code === 'interrupted' || code === 'canceled') {
       this.pause();
       return;
     }
-    // La voz elegida no pudo sonar: se sigue con la del sistema.
-    if (voice && (code === 'no-start' || code === 'natural-failed')) {
-      this.status = `${voice.name} no arrancó (${code})`;
-      this.#useSystemVoice = true;
-      this.#resumePoint = 0;
-      this.options.onMessage(`${voice.name} no pudo sonar: sigo con la voz del iPhone.`);
-      this.play();
-      return;
-    }
     // En segundo plano iOS puede negarse a iniciar audio: recover() lo retoma.
     if (code === 'not-allowed' && document.hidden) return;
-    this.#fail(code);
+    if (voice && !PLAYBACK_ERRORS.includes(code)) {
+      this.#continueWithoutEngine(code, message, voice);
+      return;
+    }
+    this.#fail(code, message);
   }
 
-  #fail(code) {
+  /** La voz elegida no pudo sonar: se sigue leyendo con la siguiente mejor. */
+  #continueWithoutEngine(code, message, voice) {
+    this.status = `${voice.name} no sonó (${code})`;
+    this.#failedEngines.add(engineOf(voice));
+    this.#wasOffline = code === 'offline';
+    this.#resumePoint = 0; // cada voz mide el punto de reanudación de otra forma
+    const next = this.options.getVoice(this.#failedEngines)?.name ?? 'la voz del iPhone';
+    this.options.onMessage(`${message ?? `${voice.name} no pudo sonar.`} Sigo con ${next}.`);
+    this.play();
+  }
+
+  #fail(code, message) {
     this.status = `error: ${code}`;
     this.pause();
-    this.options.onMessage(ERROR_MESSAGES[code] ?? 'Esa voz falló. Elige otra en Ajustes.');
+    this.options.onMessage(ERROR_MESSAGES[code] ?? message ?? 'Esa voz falló. Elige otra en Ajustes.');
   }
 
   #stopSpeech() {
     this.#session++;
-    this.#natural.stop();
+    this.#audio.stop();
     return this.#system.stop();
   }
 
@@ -212,4 +228,5 @@ export class Player {
   }
 }
 
-const isNatural = (voice) => voice?.engine === 'natural';
+/** Las voces de Apple vienen del navegador y no indican su tipo. */
+const engineOf = (voice) => voice.engine ?? 'apple';

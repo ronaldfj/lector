@@ -1,6 +1,7 @@
-// Voz natural: genera el audio de cada frase y lo reproduce como si fuera música.
+// Voces naturales y de Google: obtiene el audio de cada frase y lo reproduce como música.
 // Por eso suena con el iPhone en silencio. Se usa igual que SystemSpeech.
 
+import { GoogleError, synthesizeWithGoogle } from './google-voices.js';
 import { cancelPending, synthesize } from './natural-voices.js';
 import { createSilence, startSilentTrack, stopSilentTrack } from './silent-track.js';
 
@@ -41,7 +42,8 @@ export class AudioSpeech {
       if (!isCurrent()) return;
       this.#loading = false;
       console.error(error);
-      request.onError(error.name === 'NotAllowedError' ? 'not-allowed' : 'natural-failed');
+      if (error instanceof GoogleError) request.onError(error.code, error.message);
+      else request.onError(error.name === 'NotAllowedError' ? 'not-allowed' : 'audio-failed');
     }
   }
 
@@ -87,7 +89,7 @@ export class AudioSpeech {
     const key = cacheKey(voice, text);
     let url = this.#cache.get(key);
     this.#cache.delete(key); // al volver a añadirla queda como la más reciente
-    url ??= synthesize(voice, text, nextTexts).then((blob) => URL.createObjectURL(blob));
+    url ??= createAudio(voice, text, nextTexts).then((blob) => URL.createObjectURL(blob));
     this.#cache.set(key, url);
     url.catch(() => {
       if (this.#cache.get(key) === url) this.#cache.delete(key); // un fallo no se recuerda
@@ -103,5 +105,8 @@ export class AudioSpeech {
     oldestUrl.then((url) => URL.revokeObjectURL(url), () => {});
   }
 }
+
+const createAudio = (voice, text, nextTexts) =>
+  voice.engine === 'google' ? synthesizeWithGoogle(voice, text) : synthesize(voice, text, nextTexts);
 
 const cacheKey = (voice, text) => `${voice.voiceURI}|${text}`;

@@ -25,7 +25,7 @@ export class ReaderView {
     this.onSentence = onSentence;
     this.textView = new TextView((index) => this.#playFrom(index));
     this.player = new Player({
-      getVoice: () => currentVoice(this.lang),
+      getVoice: (excludedEngines) => currentVoice(this.lang, excludedEngines),
       getLang: () => this.lang,
       getRate: () => prefs.rate,
       onSentence: () => this.#showSentence(),
