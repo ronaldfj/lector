@@ -16,7 +16,7 @@ self.onmessage = async ({ data }) => {
     engine ??= await loadEngine(cache, data.engineFiles);
     if (model?.url !== data.modelUrl) await loadModel(cache, data);
     if (!phonemes.has(data.text)) await phonemize([data.text, ...data.nextTexts].slice(0, BATCH));
-    const samples = await infer(phonemes.get(data.text));
+    const samples = await infer(phonemes.get(data.text), data.speaker);
     self.postMessage({ samples, sampleRate: model.config.audio.sample_rate }, [samples.buffer]);
   } catch (error) {
     self.postMessage({ error: String(error), missing: error.name === 'MissingFile' });
@@ -65,12 +65,15 @@ async function phonemize(texts) {
   phonemes = new Map(texts.map((text, i) => [text, JSON.parse(lines[i]).phoneme_ids]));
 }
 
-async function infer(ids) {
+/** @param speaker número de voz, o null si el modelo solo tiene una */
+async function infer(ids, speaker) {
   const { noise_scale, length_scale, noise_w } = model.config.inference;
-  const { output } = await model.session.run({
+  const inputs = {
     input: new ort.Tensor('int64', ids, [1, ids.length]),
     input_lengths: new ort.Tensor('int64', [ids.length]),
     scales: new ort.Tensor('float32', [noise_scale, length_scale, noise_w]),
-  });
+  };
+  if (speaker !== null) inputs.sid = new ort.Tensor('int64', [speaker]);
+  const { output } = await model.session.run(inputs);
   return output.data.slice(); // copia propia, para poder enviarla al otro hilo
 }

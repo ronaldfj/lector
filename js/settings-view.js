@@ -71,8 +71,8 @@ export class SettingsView {
       isDownloading ? 'Descargando…' : 'Descargar',
     );
     if (isDownloading) button.id = 'downloadProgress';
-    const size = el('small', {}, `${downloadSize(voice)} MB`);
-    return el('div', { className: 'setting' }, el('span', {}, voice.name, size), button);
+    const details = el('small', {}, `${describeVoice(voice)} · ${downloadSize(voice)} MB`);
+    return el('div', { className: 'setting' }, el('span', {}, voice.name, details), button);
   }
 
   #renderVoices() {
@@ -152,9 +152,9 @@ export class SettingsView {
   }
 
   async #deleteVoice(voice) {
-    const wasSelected = voice.voiceURI === currentVoice(this.reader.lang)?.voiceURI;
+    const previous = currentVoice(this.reader.lang);
     await deleteVoice(voice).catch(console.error);
-    if (wasSelected) this.reader.player.voiceChanged();
+    if (previous !== currentVoice(this.reader.lang)) this.reader.player.voiceChanged();
     this.render();
   }
 

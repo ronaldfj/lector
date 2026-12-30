@@ -15,25 +15,33 @@ const ENGINE_FILES = ['ort-wasm-simd.wasm', 'piper_phonemize.wasm', 'piper_phone
 );
 const ENGINE_BYTES = 29_307_502;
 
-const createVoice = (id, name, lang, path, bytes) => ({
+/**
+ * Cada modelo es una descarga y puede contener varias voces.
+ * `speaker` es el número de la voz dentro del modelo; null si solo hay una.
+ */
+const createVoice = (modelId, name, lang, path, bytes, speaker = null) => ({
   engine: 'natural',
-  id,
+  modelId,
+  speaker,
   name,
   lang,
   bytes,
   localService: true, // como en las voces del sistema: no envía el texto a nadie
-  voiceURI: `natural:${id}`,
-  modelUrl: `${MODELS}/${path}/${id}.onnx`,
+  voiceURI: `natural:${modelId}${speaker === null ? '' : `#${speaker}`}`,
+  modelUrl: `${MODELS}/${path}/${modelId}.onnx`,
 });
 
 export const NATURAL_VOICES = [
   createVoice('es_ES-davefx-medium', 'Natural de España', 'es-ES', 'es/es_ES/davefx/medium', 63_221_984),
+  createVoice('es_ES-sharvard-medium', 'Sharvard, hombre', 'es-ES', 'es/es_ES/sharvard/medium', 76_753_841, 0),
+  createVoice('es_ES-sharvard-medium', 'Sharvard, mujer', 'es-ES', 'es/es_ES/sharvard/medium', 76_753_841, 1),
   createVoice('es_MX-claude-high', 'Natural de México', 'es-MX', 'es/es_MX/claude/high', 63_122_309),
+  createVoice('es_MX-ald-medium', 'Ald', 'es-MX', 'es/es_MX/ald/medium', 63_221_984),
 ];
 
 // --- Descarga ---
 
-export const isDownloaded = (voice) => prefs.naturalVoices.includes(voice.id);
+export const isDownloaded = (voice) => prefs.naturalVoices.includes(voice.modelId);
 
 /** Megas que faltan por descargar: el motor solo se baja con la primera voz. */
 export function downloadSize(voice) {
@@ -58,10 +66,11 @@ export async function downloadVoice(voice, onProgress) {
     });
     await cache.put(url, new Response(blob));
   }
-  prefs.naturalVoices.push(voice.id);
+  prefs.naturalVoices.push(voice.modelId);
   savePrefs();
 }
 
+/** Borra el modelo, con todas las voces que contenga. */
 export async function deleteVoice(voice) {
   forgetVoice(voice);
   stopWorker();
@@ -72,7 +81,7 @@ export async function deleteVoice(voice) {
 }
 
 function forgetVoice(voice) {
-  prefs.naturalVoices = prefs.naturalVoices.filter((id) => id !== voice.id);
+  prefs.naturalVoices = prefs.naturalVoices.filter((id) => id !== voice.modelId);
   savePrefs();
 }
 
@@ -126,6 +135,7 @@ function runNext() {
     engineFiles: ENGINE_FILES,
     modelUrl: voice.modelUrl,
     configUrl: configUrl(voice),
+    speaker: voice.speaker,
   });
 }
 

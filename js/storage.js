@@ -10,7 +10,7 @@ const DEFAULT_PREFS = {
   voiceByLang: {}, // { es: voiceURI, en: voiceURI }
   hiddenVoices: [], // voiceURI de las voces que no se quieren ver
   positions: {}, // { idDelTexto: posición en caracteres }
-  naturalVoices: [], // id de las voces naturales descargadas
+  naturalVoices: [], // id de los modelos de voz descargados
   lastDocId: null, // texto que se reabre al iniciar
 };
 
