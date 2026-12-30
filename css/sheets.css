@@ -43,7 +43,51 @@
 .stepper button { width: 54px; font-size: 19px; font-weight: 600; }
 .stepper output { min-width: 52px; text-align: center; font-weight: 700; }
 
-summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+/* --- Ajustes: menú y grupos de voces plegables --- */
+
+#settings { min-height: 390px; } /* que el panel no salte al cambiar de página */
+#settingsBack { margin-left: -14px; }
+#settingsTitle { flex: 1; }
+
+.menu-option, summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.menu-option:last-child { border-bottom: 0; }
+.menu-option small, summary small { display: block; color: var(--text-dim); font-size: 15px; font-weight: 400; }
+.menu-option svg { flex: none; width: 20px; height: 20px; color: var(--text-dim); }
+
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: solid var(--text-dim);
+  border-width: 0 2.4px 2.4px 0;
+  transform: rotate(45deg);
+}
+
+details[open] > summary { border-color: transparent; }
+details[open] > summary::after { transform: rotate(-135deg); }
+#googleAccount { margin-top: 14px; }
+#googleSetup summary { border: 0; }
+#naturalVoices { margin-top: 10px; }
+#voicesPage { padding-bottom: 76px; } /* sitio para que los avisos no tapen los últimos botones */
 details ol { margin: 8px 0 0; padding-left: 22px; }
 
 #googleForm { display: flex; gap: 8px; margin-top: 12px; }
@@ -59,7 +103,7 @@ details ol { margin: 8px 0 0; padding-left: 22px; }
 
 /* --- Temas --- */
 
-#palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#palettes { padding-top: 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 #palettes button { padding: 0; border-radius: 22px; font-size: 15px; font-weight: 600; }
 
 .palette-sample {

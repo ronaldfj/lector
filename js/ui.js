@@ -43,6 +43,8 @@ export function showToast(message, { action, duration = 5000 } = {}) {
   if (duration) toastTimer = setTimeout(hideToast, duration);
 }
 
+$('toast').onclick = hideToast; // tocarlo lo quita antes de tiempo
+
 export function hideToast() {
   clearTimeout(toastTimer);
   $('toast').hidden = true;

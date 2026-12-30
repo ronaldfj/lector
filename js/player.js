@@ -10,7 +10,7 @@ const LOOKAHEAD = 40; // frases siguientes que se anuncian a la voz natural
 const ERROR_MESSAGES = {
   'not-allowed': 'Toca reproducir otra vez para activar el audio.',
   unsupported: 'Este navegador no puede leer en voz alta.',
-  'no-start': 'La voz no responde. Mira «¿No se oye?» en Ajustes.',
+  'no-start': 'La voz no responde. Elige otra en Ajustes.',
 };
 
 // Fallos que no son culpa de la voz: cambiarla no serviría de nada.

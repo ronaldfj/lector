@@ -1,4 +1,5 @@
-// Panel de ajustes: velocidad, tamaño de letra y voz.
+// Panel de ajustes: un menú que lleva a las páginas de lectura, tema, voces y
+// acerca de.
 
 import { $, bindSheet, el, showToast } from './ui.js';
 import { prefs, requestPersistence, savePrefs } from './storage.js';
@@ -17,8 +18,16 @@ import {
 const RATE = { min: 0.5, max: 2.5, step: 0.1 };
 const FONT = { min: 15, max: 35, step: 2 };
 const QUICK_RATES = [0.8, 1, 1.2, 1.5, 1.8, 2];
+const PAGES = [
+  { id: 'readingPage', title: 'Lectura' },
+  { id: 'themePage', title: 'Tema' },
+  { id: 'voicesPage', title: 'Voces' },
+  { id: 'aboutPage', title: 'Acerca de' },
+];
+const CHEVRON = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" class="stroke"/></svg>';
 const SAMPLES = { es: 'Hola, así suena mi voz.', en: 'Hello, this is how I sound.' };
 
+const nameOf = (options, id) => options.find((option) => option.id === id)?.name;
 const clamp = (value, { min, max }) => Math.min(max, Math.max(min, value));
 
 export class SettingsView {
@@ -26,9 +35,10 @@ export class SettingsView {
   constructor(reader) {
     this.reader = reader;
     this.downloading = null; // voz natural que se está descargando
-    this.openGroups = new Set(); // grupos de voces de Google desplegados
+    this.openGroups = new Set(); // grupos de voces desplegados
     $('openSettings').onclick = () => this.open();
     bindSheet($('settings'), $('closeSettings'));
+    $('settingsBack').onclick = () => this.#showPage(null);
     $('slower').onclick = () => this.#setRate(prefs.rate - RATE.step);
     $('faster').onclick = () => this.#setRate(prefs.rate + RATE.step);
     $('cycleRate').onclick = () => this.#cycleRate();
@@ -47,12 +57,26 @@ export class SettingsView {
     };
   }
 
+  /** Siempre empieza por el menú y con las listas de voces plegadas. */
   open() {
+    this.openGroups.clear();
+    $('naturalGroup').open = false;
+    this.#showPage(null);
     this.render();
     $('settings').showModal();
   }
 
+  /** @param page una de PAGES, o null para volver al menú */
+  #showPage(page) {
+    for (const { id } of PAGES) $(id).hidden = id !== page?.id;
+    $('settingsMenu').hidden = Boolean(page);
+    $('settingsBack').hidden = !page;
+    $('settingsTitle').textContent = page?.title ?? 'Ajustes';
+    $('settings').scrollTop = 0;
+  }
+
   render() {
+    this.#renderMenu();
     $('rateValue').textContent = formatRate(prefs.rate);
     $('slower').disabled = prefs.rate <= RATE.min;
     $('faster').disabled = prefs.rate >= RATE.max;
@@ -63,6 +87,24 @@ export class SettingsView {
     this.#renderNaturalVoices();
     this.#renderGoogleVoices();
     this.#renderVoices();
+  }
+
+  /** Cada opción enseña lo que hay elegido. */
+  #renderMenu() {
+    const values = {
+      readingPage: `${formatRate(prefs.rate)} · letra ${prefs.fontSize}`,
+      themePage: `${nameOf(PALETTES, prefs.palette)} · ${nameOf(MODES, prefs.mode)}`,
+      voicesPage: currentVoice(this.reader.lang)?.name ?? 'La del iPhone',
+      aboutPage: `Versión ${VERSION}`,
+    };
+    $('settingsMenu').replaceChildren(
+      ...PAGES.map((page) => {
+        const label = el('span', {}, page.title, el('small', {}, values[page.id]));
+        const button = el('button', { className: 'menu-option', onclick: () => this.#showPage(page) }, label);
+        button.insertAdjacentHTML('beforeend', CHEVRON);
+        return button;
+      }),
+    );
   }
 
   #renderThemes() {
@@ -82,7 +124,7 @@ export class SettingsView {
       prefs[setting] = id;
       savePrefs();
       applyTheme();
-      this.#renderThemes();
+      this.render();
     };
     const button = el('button', { onclick }, ...content);
     button.setAttribute('aria-pressed', prefs[setting] === id);
@@ -90,6 +132,7 @@ export class SettingsView {
   }
 
   #renderNaturalVoices() {
+    $('naturalCurrent').textContent = describeCurrent(NATURAL_VOICES);
     $('naturalVoices').replaceChildren(
       ...NATURAL_VOICES.map((voice) =>
         isDownloaded(voice) ? this.#createVoiceRow(voice) : this.#createDownloadRow(voice),
@@ -105,14 +148,15 @@ export class SettingsView {
     $('googleMeter').style.setProperty('--used', `${(100 * monthlyUsage()) / MONTHLY_LIMIT}%`);
     const [used, limit] = [monthlyUsage(), MONTHLY_LIMIT].map((number) => number.toLocaleString('es'));
     $('googleUsage').textContent = `${used} de ${limit} caracteres`;
-    $('googleVoices').replaceChildren(...googleVoiceGroups().map((group) => this.#createGoogleGroup(group)));
+    $('googleVoices').replaceChildren(...googleVoiceGroups().map((group) => this.#createVoiceGroup(group)));
   }
 
-  /** Son muchas voces: cada grupo se puede plegar y se recuerda si estaba abierto. */
-  #createGoogleGroup({ label, voices }) {
+  /** Grupo plegado: enseña la voz elegida y se recuerda si estaba abierto. */
+  #createVoiceGroup({ label, voices }) {
     const rows = voices.map((voice) => this.#createVoiceRow(voice));
-    const group = el('details', {}, el('summary', {}, `${label} (${voices.length})`), ...rows);
-    group.open = this.openGroups.has(label) || voices.some(isCurrentVoice);
+    const title = el('span', {}, label, el('small', {}, describeCurrent(voices)));
+    const group = el('details', {}, el('summary', {}, title), ...rows);
+    group.open = this.openGroups.has(label);
     group.ontoggle = () => {
       if (group.open) this.openGroups.add(label);
       else this.openGroups.delete(label);
@@ -143,10 +187,6 @@ export class SettingsView {
     const hidden = prefs.hiddenVoices.length;
     $('restoreVoices').hidden = hidden === 0;
     $('restoreVoices').textContent = `Mostrar voces ocultas (${hidden})`;
-  }
-
-  #createVoiceGroup({ label, voices }) {
-    return el('section', {}, el('h3', {}, label), ...voices.map((voice) => this.#createVoiceRow(voice)));
   }
 
   #createVoiceRow(voice) {
@@ -261,4 +301,9 @@ export class SettingsView {
     this.render();
     this.reader.applySettings();
   }
+}
+
+function describeCurrent(voices) {
+  const names = voices.filter(isCurrentVoice).map(({ name }) => name);
+  return names.length ? `En uso: ${names.join(', ')}` : `${voices.length} ${voices.length === 1 ? 'voz' : 'voces'}`;
 }

@@ -31,7 +31,7 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 | `js/library-view.js` | Pantalla "Mis textos" |
 | `js/reader-view.js` | Pantalla de lectura y edición |
 | `js/text-view.js` | Pintar, resaltar y seguir el texto |
-| `js/settings-view.js` | Panel de ajustes |
+| `js/settings-view.js` | Panel de ajustes: menú y páginas |
 | `js/player.js` | Reproductor: frase actual, pausa y saltos |
 | `js/silent-track.js` | Evitar que iOS suspenda la app entre frases |
 | `js/speech-system.js` | Voz de Apple |
