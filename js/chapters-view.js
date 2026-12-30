@@ -17,7 +17,7 @@ function renderChapters(reader) {
   const current = chapterAt(reader.chapters, reader.position);
   $('chapterList').replaceChildren(
     ...reader.chapters.map((chapter, index) => {
-      const button = el('button', { className: 'chapter' }, chapter.title);
+      const button = el('button', { className: 'sheet-option' }, chapter.title);
       button.style.setProperty('--level', Math.min(chapter.level, 3));
       if (index === current) button.setAttribute('aria-current', 'true');
       button.onclick = () => {

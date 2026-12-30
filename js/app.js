@@ -12,6 +12,7 @@ import { setupChapters } from './chapters-view.js';
 import { renderLibrary } from './library-view.js';
 import { ReaderView } from './reader-view.js';
 import { SettingsView } from './settings-view.js';
+import { setupSleepTimer } from './sleep-view.js';
 import { keepScreenOn } from './wake-lock.js';
 
 const SAMPLE_TEXT = `Este es un texto de ejemplo. Toca el botón amarillo y empezaré a leerlo.
@@ -20,10 +21,18 @@ Mientras leo, la frase actual se resalta y la página avanza sola. Si quieres sa
 
 Para escuchar algo tuyo, vuelve a Mis textos y pega un texto o abre un PDF, un Word o un EPUB. Siempre recordaré dónde te quedaste.`;
 
-const reader = new ReaderView();
+const reader = new ReaderView({ onSentence: () => sleepTimer.check() });
+const sleepTimer = setupSleepTimer(stopReading);
 const settings = new SettingsView(reader);
 setupChapters(reader);
 setupBackup(() => renderLibrary(openDoc));
+
+/** Detiene la lectura y dice si estaba sonando. */
+function stopReading() {
+  const wasPlaying = reader.player.playing;
+  reader.player.pause();
+  return wasPlaying;
+}
 
 // --- Navegación ---
 
@@ -36,6 +45,7 @@ const openLibrary = () => (location.hash = '');
 async function showScreen() {
   const current = ++navigation;
   reader.close();
+  sleepTimer.cancel();
   document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
 
   const id = location.hash.slice(1);

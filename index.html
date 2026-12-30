@@ -64,7 +64,14 @@
     <footer id="playerBar">
       <button id="followAgain" class="button" hidden>Volver a la lectura</button>
       <input id="seek" type="range" min="0" value="0" aria-label="Posición en el texto">
-      <div class="progress-labels"><span id="percent"></span><span id="remaining"></span></div>
+      <div class="progress-labels">
+        <span id="percent"></span>
+        <button id="openSleep" class="sleep-button">
+          <svg viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg>
+          <span id="sleepLabel"></span>
+        </button>
+        <span id="remaining" title="Tiempo restante"></span>
+      </div>
       <div class="controls">
         <button id="cycleRate" class="rate-button"></button>
         <button id="previous" class="icon-button" aria-label="Frase anterior">
@@ -108,6 +115,16 @@
       <button id="closeChapters" class="text-button">Listo</button>
     </header>
     <ol id="chapterList"></ol>
+  </dialog>
+
+  <!-- Panel del temporizador -->
+  <dialog id="sleep" class="sheet" autofocus aria-labelledby="sleepTitle">
+    <header class="sheet-header">
+      <h2 id="sleepTitle">Detener la lectura en</h2>
+      <button id="closeSleep" class="text-button">Listo</button>
+    </header>
+    <div id="sleepOptions"></div>
+    <button id="cancelSleep" class="sheet-option" hidden>Quitar temporizador</button>
   </dialog>
 
   <!-- Panel de ajustes -->

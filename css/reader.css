@@ -64,11 +64,26 @@
 
 .progress-labels {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   color: var(--on-bar-dim);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+
+.progress-labels > span { flex: 1; }
+#remaining { text-align: end; white-space: nowrap; }
+
+.sleep-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -6px 0;
+  padding: 0 12px;
+  font-weight: 600;
+}
+
+.sleep-button svg { width: 18px; height: 18px; }
+.sleep-button.active { color: var(--accent); }
 
 .controls { display: flex; align-items: center; justify-content: space-between; }
 

@@ -43,6 +43,7 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 | `js/voices.js` | Qué voces se ofrecen y cuál se usa |
 | `js/backup.js`, `js/backup-view.js` | Copia de seguridad: archivo y panel |
 | `js/chapters.js`, `js/chapters-view.js` | Capítulos: posiciones y panel |
+| `js/sleep-timer.js`, `js/sleep-view.js` | Temporizador para dormir: cuenta atrás y panel |
 | `js/epub.js` | Texto e índice de un EPUB |
 | `js/html-text.js` | Texto de una página HTML |
 | `js/importers.js` | De archivo a texto |

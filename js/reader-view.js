@@ -20,7 +20,9 @@ export class ReaderView {
   #editing = false;
   #saveTimer = null;
 
-  constructor() {
+  /** @param onSentence () => se pasó a otra frase */
+  constructor({ onSentence }) {
+    this.onSentence = onSentence;
     this.textView = new TextView((index) => this.#playFrom(index));
     this.player = new Player({
       getVoice: () => currentVoice(this.lang),
@@ -131,6 +133,7 @@ export class ReaderView {
     this.textView.highlight(this.player.index);
     this.#showProgress();
     this.#savePosition(this.#sentences[this.player.index].start);
+    this.onSentence();
   }
 
   #showProgress(index = this.player.index) {
@@ -138,7 +141,7 @@ export class ReaderView {
     const position = this.#sentences[index]?.start ?? 0;
     $('seek').value = index;
     $('percent').textContent = `${percentRead(position, length)} %`;
-    $('remaining').textContent = `quedan ${timeLeft(length - position, prefs.rate)}`;
+    $('remaining').textContent = timeLeft(length - position, prefs.rate);
   }
 
   #showPlaying() {
