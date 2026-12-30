@@ -69,6 +69,13 @@ export function monthlyUsage() {
   return prefs.googleUsage.month === currentMonth() ? prefs.googleUsage.characters : 0;
 }
 
+/** Recupera el contador de una copia. Si es del mes actual, queda el mayor de los dos. */
+export function restoreUsage({ month, characters }) {
+  if (month !== currentMonth() || characters <= monthlyUsage()) return;
+  prefs.googleUsage = { month, characters };
+  savePrefs();
+}
+
 /** Descuenta los caracteres antes de enviarlos: aunque algo falle, nunca cuenta de menos. */
 function spend(characters) {
   const used = monthlyUsage() + characters;
