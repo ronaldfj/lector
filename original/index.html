@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lector en voz alta</title>
+<meta name="claude:search" content="Lector de texto a voz en español. Se pega un texto o se abre un PDF, Word, EPUB o TXT y la página lo lee en voz alta, resaltando la frase y la palabra actuales. Tiene selector de voz, velocidad, avance por frases y una biblioteca que recuerda la posición. Página blanca con resaltador amarillo y barra de reproducción petróleo. También: text to speech, TTS reader, audiolibro.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1719);--ink:light-dark(#15201f,#e9efee);--dim:light-dark(#566361,#9fb0ae);--line:light-dark(#dbe1e0,#2a393b);--mark:light-dark(#ffe45c,#5c5210);--word:light-dark(#ffb800,#a88a00);--bar:#0f3d46;--barink:#fff;--bardim:#b4d0d4;--act:#ffe45c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:none;font-weight:600;cursor:pointer}
+button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #2a93a5;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px max(16px,3vw);border-bottom:1px solid var(--line)}
+#title{flex:1 1 200px;min-height:44px;border:0;background:none;font-size:19px;font-weight:700;padding:0 4px;border-radius:8px;text-overflow:ellipsis}
+nav{display:flex;flex-wrap:wrap;align-items:center}
+nav button{padding:0 10px}
+</style>
+<header>
+  <input id="title" aria-label="Título del texto" value="Texto de ejemplo" autocomplete="off">
+  <nav>
+    <button id="bNew">Nuevo</button><button id="bOpen">Abrir archivo</button><button id="bLib">Mis textos</button><button id="bEdit" aria-pressed="false">Editar</button>
+    <button id="bSm" aria-label="Letra más pequeña">A−</button><button id="bLg" aria-label="Letra más grande">A+</button>
+    <claude-share></claude-share>
+  </nav>
+  <input id="file" type="file" hidden accept=".txt,.md,.csv,.html,.htm,.pdf,.docx,.epub">
+</header>
+
+<style>
+main{overflow:auto;position:relative}
+#read,#edit{display:block;width:100%;max-width:calc(68ch + 40px);margin:0 auto;padding:clamp(20px,4vw,52px) 20px 30vh;font-family:Literata,Georgia,serif;font-size:var(--fs,20px);line-height:1.65}
+#read p{margin:0 0 .9em;overflow-wrap:break-word}
+#read span{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#read span:hover{background:color-mix(in srgb,var(--mark) 40%,transparent)}
+#read span.on{background:var(--mark);box-shadow:0 0 0 3px var(--mark)}
+::highlight(word){background:var(--word)}
+#edit{height:100%;border:0;background:none;resize:none;outline:0;padding-bottom:40px}
+#drop{position:absolute;inset:12px;display:grid;place-items:center;background:var(--mark);color:var(--ink);border-radius:14px;font-size:24px;font-weight:700;pointer-events:none}
+#msg{position:fixed;left:50%;translate:-50% 0;top:76px;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:500;z-index:5}
+</style>
+<main id="main">
+  <article id="read" lang="es"></article>
+  <textarea id="edit" hidden aria-label="Texto a leer" placeholder="Pega o escribe aquí el texto que quieres escuchar."></textarea>
+  <div id="drop" hidden>Suelta el archivo para leerlo</div>
+</main>
+<div id="msg" role="status" hidden></div>
+
+<style>
+footer{background:var(--bar);color:var(--barink);padding:10px max(16px,3vw) max(12px,env(safe-area-inset-bottom,0px))}
+footer>div{max-width:1100px;margin:auto}
+.prog{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--bardim);font-variant-numeric:tabular-nums}
+.prog input{flex:1}
+input[type=range]{accent-color:var(--act);height:28px;margin:0;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px}
+.tr{display:flex;align-items:center;gap:6px}
+.tr button{width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center}
+.tr svg{width:24px;fill:currentColor}
+.tr #play{width:60px;height:60px;background:var(--act);color:#12292e}
+.tr #play svg{width:30px}
+label{display:flex;align-items:center;gap:8px;font-size:15px}
+.v{flex:1 1 230px;max-width:430px}
+#voice{flex:1;width:100%;min-height:44px;background:#0a2d34;color:#fff;border:1px solid #3c6b74;border-radius:8px;padding:0 8px;font-size:16px}
+#where{font-size:14px;color:var(--bardim);margin:6px 0 0}
+output{min-width:3.2em;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.tr{width:100%;justify-content:center}.ctl{gap:6px 14px}.r{flex:1 1 100%}.r input{flex:1}nav button{padding:0 8px}}
+</style>
+<footer>
+  <div class="prog"><span id="pct">0 %</span><input id="seek" type="range" min="0" max="0" value="0" aria-label="Posición en el texto"><span id="left"></span></div>
+  <div class="ctl">
+    <div class="tr">
+      <button id="prev" aria-label="Frase anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button>
+      <button id="play" aria-label="Reproducir"><svg viewBox="0 0 24 24"><path id="ico" d="M7 4v16l13-8z"/></svg></button>
+      <button id="next" aria-label="Frase siguiente"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/></svg></button>
+    </div>
+    <label class="v">Voz <select id="voice"></select></label>
+    <span class="h"><button id="hide">Ocultar esta voz</button><button id="unhide" hidden></button></span>
+    <label class="r">Velocidad <input id="rate" type="range" min="0.5" max="2.5" step="0.1" value="1"><output id="rOut">1,0×</output></label>
+  </div>
+  <p id="where" style="max-width:1100px;margin-inline:auto"></p>
+</footer>
+
+<style>
+dialog{border:0;border-radius:14px;padding:20px;width:min(560px,calc(100vw - 32px));max-height:80vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0;font-size:22px}
+.dh,#list li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#list{list-style:none;margin:12px 0 0;padding:0}
+#list li{border-top:1px solid var(--line);padding:6px 0}
+#list .o{flex:1;text-align:start;padding:8px;min-height:52px;line-height:1.3;overflow-wrap:anywhere}
+#list small{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+</style>
+<dialog id="lib" aria-labelledby="lh"><div class="dh"><h2 id="lh">Mis textos</h2><button id="libX">Cerrar</button></div>
+<p style="margin:4px 0 0;color:var(--dim)">Se guardan solo en este navegador.</p><ul id="list"></ul></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), synth=window.speechSynthesis;
+const SAMPLE=`Este es un texto de ejemplo. Pulsa el botón amarillo y empezaré a leerlo desde aquí.
+
+Mientras leo, la frase actual se resalta y la página avanza sola. Si quieres saltar a otra parte, haz clic en cualquier frase y sigo desde ese punto.
+
+Para escuchar algo tuyo, pulsa Nuevo y pega el texto, o arrastra un PDF, un Word, un EPUB o un archivo de texto a esta ventana. Tus textos quedan en Mis textos y recuerdan dónde te quedaste.
+
+Con el teclado, la barra espaciadora reproduce o pausa, y las flechas izquierda y derecha cambian de frase.`;
+
+/* ---------- Preferencias y biblioteca ---------- */
+let P={rate:1,fs:20,voice:{},pos:{},last:null,hide:[]};
+try{P={...P,...JSON.parse(localStorage.lector||'{}')}}catch{}
+const saveP=()=>{try{localStorage.lector=JSON.stringify(P)}catch{}};
+const mem=new Map();
+const dbP=new Promise(r=>{try{const q=indexedDB.open('lector',1);q.onupgradeneeded=()=>q.result.createObjectStore('docs',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const op=async(mode,fn,alt)=>{const d=await dbP;if(!d)return alt();return new Promise((ok,no)=>{const q=fn(d.transaction('docs',mode).objectStore('docs'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
+const put=d=>op('readwrite',s=>s.put(d),()=>mem.set(d.id,{...d}));
+const get=id=>op('readonly',s=>s.get(id),()=>mem.get(id));
+const all=()=>op('readonly',s=>s.getAll(),()=>[...mem.values()]);
+const del=id=>op('readwrite',s=>s.delete(id),()=>mem.delete(id));
+
+let doc={id:'ejemplo',title:'Texto de ejemplo',text:SAMPLE}, S=[], cur=0, off=0, playing=false, tok=0, lang='es', tts=null, held=false, U=null, saveT;
+let tellT;const tell=(m,ms=6000)=>{$('msg').textContent=m;$('msg').hidden=false;clearTimeout(tellT);if(ms)tellT=setTimeout(()=>$('msg').hidden=true,ms)};
+const saveDoc=()=>{clearTimeout(saveT);if(!doc.text.trim())return;doc.when=Date.now();put({...doc}).catch(()=>tell('No se pudo guardar el texto en este navegador.'))};
+const later=()=>{clearTimeout(saveT);saveT=setTimeout(saveDoc,500)};
+
+/* ---------- Texto → frases ---------- */
+const WORDS={es:'el la los las que de y en un una por con para se del es',en:'the of and to in is that for it with as was on are'};
+function detect(t){const w=t.slice(0,6000).toLowerCase().match(/\p{L}+/gu)||[];let b='es',m=0;for(const l in WORDS){const s=new Set(WORDS[l].split(' '));const n=w.filter(x=>s.has(x)).length;if(n>m)m=n,b=l}return b}
+function sentences(p){
+  let a;
+  if(self.Intl&&Intl.Segmenter)a=[...new Intl.Segmenter(lang,{granularity:'sentence'}).segment(p)].map(x=>x.segment);
+  else a=p.match(/[^.!?…]+[.!?…]*\s*/g)||[p];
+  const out=[];
+  for(let s of a){while(s.length>260){let k=Math.max(s.lastIndexOf(', ',240),s.lastIndexOf('; ',240));if(k<80)k=s.lastIndexOf(' ',240);if(k<1)k=240;out.push(s.slice(0,k+1));s=s.slice(k+1)}if(s)out.push(s)}
+  return out;
+}
+function build(at){
+  lang=detect(doc.text);S=[];
+  const f=document.createDocumentFragment(),re=/[^\n]+/g;let m;
+  while(m=re.exec(doc.text)){
+    if(!m[0].trim())continue;
+    const p=document.createElement('p');let o=m.index;
+    for(const s of sentences(m[0])){const e=document.createElement('span');e.textContent=s;if(/[\p{L}\p{N}]/u.test(s)){e.dataset.i=S.length;S.push({t:s,o,e})}p.append(e);o+=s.length}
+    f.append(p);
+  }
+  $('read').lang=lang;$('read').replaceChildren(f);
+  let i=S.findIndex(s=>s.o+s.t.length>at);cur=i<0?0:i;off=0;
+  // suma acumulada para estimar el tiempo restante
+  let c=0;for(const s of S){s.c=c;c+=s.t.length}S.total=c;
+  $('seek').max=Math.max(0,S.length-1);show(true);
+}
+const inView=e=>{const a=e.getBoundingClientRect(),b=$('main').getBoundingClientRect();return a.top>b.top+30&&a.bottom<b.bottom-b.height*.2};
+let shown=null;
+function show(jump){
+  shown?.classList.remove('on');CSS.highlights?.delete('word');
+  const s=S[cur];shown=s?.e||null;
+  for(const b of['play','prev','next'])$(b).disabled=!s;
+  if(!s){$('pct').textContent='0 %';$('left').textContent='';return}
+  s.e.classList.add('on');
+  if(!$('read').hidden&&!inView(s.e))s.e.scrollIntoView({block:'center',behavior:jump||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  $('seek').value=cur;$('pct').textContent=Math.round(100*s.c/S.total)+' %';
+  const min=(S.total-s.c)/(14.5*useRate())/60;
+  $('left').textContent=min<1?'menos de 1 min':min<60?`quedan ~${Math.round(min)} min`:`quedan ~${Math.floor(min/60)} h ${Math.round(min%60)} min`;
+  P.pos[doc.id]=s.o;saveP();
+}
+function word(i,n){if(!CSS.highlights||!window.Highlight)return;const x=S[cur]?.e.firstChild;if(!x)return;const r=new Range();r.setStart(x,Math.min(i,x.length));r.setEnd(x,Math.min(i+n,x.length));CSS.highlights.set('word',new Highlight(r))}
+
+/* ---------- Voces ---------- */
+let V=[];const CL=[['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']];
+// Voces de síntesis antigua o de efecto: se reconocen por el nombre
+const GOOD=/natural|online|google|premium|enhanced|mejorada|siri/i,BAD=/^microsoft |espeak|^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|fred|good news|grandma|grandpa|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+const robot=v=>!GOOD.test(v.name)&&BAD.test(v.name);
+const lname=l=>{try{return new Intl.DisplayNames('es',{type:'language'}).of(l.replace('_','-'))}catch{return l}};
+const isC=()=>$('voice').value.startsWith('claude:');
+const useRate=()=>isC()?Math.min(1.5,Math.max(.7,P.rate)):P.rate;
+function voices(){
+  V=synth?synth.getVoices():[];
+  const G=[],grp=(l,a)=>a.length&&G.push([l,a]),o=v=>[v.voiceURI,`${v.name} · ${lname(v.lang)}`],hid=k=>P.hide.includes(k);
+  const claude=CL.filter(([k])=>!hid('claude:'+k)),of=l=>{const a=V.filter(v=>v.lang.toLowerCase().startsWith(l)),n=a.filter(v=>!robot(v)&&!hid(v.voiceURI));return[n,a]};
+  const [mine,every]=of(lang),alt=lang==='es'?'en':'es';
+  grp('En este dispositivo',mine.filter(v=>v.localService).map(o));
+  grp('En línea',mine.filter(v=>!v.localService).map(o));
+  if(tts)grp('Voces de Claude',claude.map(([k,n])=>['claude:'+k,n]));
+  if(!G.length)grp('Básicas (no hay otras en este navegador)',every.map(o));
+  grp(alt==='en'?'Voces en inglés':'Voces en español',of(alt)[0].map(o));
+  $('unhide').hidden=!P.hide.length;$('unhide').textContent=`Restaurar ocultas (${P.hide.length})`;
+  const s=$('voice');
+  s.replaceChildren(...G.map(([l,a])=>{const g=document.createElement('optgroup');g.label=l;g.append(...a.map(([v,t])=>new Option(t,v)));return g}));
+  if(!G.length)s.append(new Option('No hay voces disponibles',''));
+  const want=P.voice[lang];if(want&&[...s.options].some(x=>x.value===want))s.value=want;
+  where();
+}
+function where(){
+  const v=V.find(x=>x.voiceURI===$('voice').value);
+  $('where').textContent=isC()?'Esta voz envía el texto a Claude para generar el audio. Velocidad entre 0,7× y 1,5×.':!v?'Tu navegador no ofrece voces. Prueba con Chrome, Edge o Safari.':v.localService?'Tu navegador indica que esta voz funciona en tu dispositivo.':'Voz en línea: el texto se envía al proveedor de la voz. No la uses con información confidencial.';
+}
+/* ---------- Reproducción ---------- */
+function ui(){$('ico').setAttribute('d',playing?'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z':'M7 4v16l13-8z');$('play').setAttribute('aria-label',playing?'Pausar':'Reproducir')}
+function halt(){tok++;held=false;if(synth&&(synth.speaking||synth.pending))synth.cancel();try{tts?.stop()}catch{}}
+function fail(m){playing=false;halt();ui();tell(m)}
+function done(){playing=false;tok++;cur=0;off=0;ui();show();tell('Fin del texto.',3000)}
+function start(){
+  if(!S.length)return;const busy=synth?.speaking||synth?.pending;halt();playing=true;ui();show();
+  if(isC())return claudeRead(tok);
+  if(!V.length)return fail('Tu navegador no ofrece voces para leer.');
+  const t=tok;busy?setTimeout(()=>t===tok&&say(t),70):say(t);
+}
+function say(t){
+  if(t!==tok)return;const s=S[cur];if(!s)return done();
+  const base=off,u=U=new SpeechSynthesisUtterance(s.t.slice(base)),v=V.find(x=>x.voiceURI===$('voice').value);
+  if(v){u.voice=v;u.lang=v.lang}u.rate=P.rate;
+  let on=false;u.onstart=()=>on=true;
+  u.onboundary=e=>{if(t!==tok||e.name==='sentence')return;off=base+e.charIndex;const n=e.charLength||(s.t.slice(off).match(/^\S+/)||[''])[0].length;word(off,n)};
+  u.onend=()=>{if(t!==tok)return;off=0;if(cur+1>=S.length)return done();cur++;show();say(t)};
+  u.onerror=e=>{if(t===tok)fail(e.error==='not-allowed'?'El navegador bloqueó el audio. Pulsa reproducir otra vez.':'Esa voz falló. Elige otra e inténtalo de nuevo.')};
+  synth.speak(u);
+  setTimeout(()=>{if(t===tok&&!on&&U===u&&!synth.speaking)fail('Esa voz no responde. Elige otra e inténtalo de nuevo.')},6000);
+}
+const ERR={rate_limited:'Las voces de Claude llegaron a su límite por ahora. Usa una voz del dispositivo.',not_granted:'Las voces de Claude están desactivadas. Usa una voz del dispositivo.',busy:'Termina el dictado antes de reproducir.'};
+let cEnd=0;
+function claudeRead(t){
+  const voice=$('voice').value.slice(7),lines=()=>{const a=S.slice(cEnd,cEnd+30).map((s,k)=>({text:s.t.trim(),voice,rate:useRate(),id:String(cEnd+k)}));cEnd+=a.length;return a};
+  const chk=p=>p.then(()=>{if(t===tok&&cEnd>=S.length&&cur>=S.length-1)done()},e=>{if(t!==tok)return;if(e?.code==='viewer_stopped'){playing=false;tok++;ui()}else fail(ERR[e?.code]||'La voz de Claude no pudo continuar. Pulsa reproducir para reintentar.')});
+  cEnd=cur;off=0;claudeRead.more=()=>{if(cEnd<S.length)chk(tts.add(lines()))};
+  chk(tts.speak(lines()));
+}
+function hook(){
+  tts.onLine(({id})=>{if(!playing||!isC()||id==null)return;cur=+id;show();if(cEnd-cur<10)claudeRead.more?.()});
+  tts.onState(({state})=>{if(state==='idle'&&held)held=false});
+}
+function toggle(){
+  if(!$('edit').hidden)edit(false);
+  if(!playing){if(held&&isC()){playing=true;held=false;ui();tts.resume();return}return start()}
+  playing=false;ui();
+  if(isC()){tts.pause();held=true}else halt(); // al reanudar sigue desde la última palabra
+}
+function go(i){if(!S.length)return;cur=Math.max(0,Math.min(S.length-1,i));off=0;if(playing)start();else{halt();show()}}
+
+/* ---------- Edición, archivos, biblioteca ---------- */
+function edit(on){
+  const at=S[cur]?.o||0;if(on){playing=false;halt();ui()}
+  $('edit').hidden=!on;$('read').hidden=on;$('bEdit').textContent=on?'Listo':'Editar';$('bEdit').setAttribute('aria-pressed',on);
+  if(on){$('edit').value=doc.text;$('edit').focus();$('edit').setSelectionRange(at,at);$('play').disabled=false}
+  else{saveDoc();const l=lang;build(at);if(l!==lang||!V.length)voices()}
+}
+function load(d,ed){playing=false;halt();ui();doc=d;$('title').value=d.title;P.last=d.id;saveP();$('edit').hidden=true;$('read').hidden=false;$('bEdit').textContent='Editar';build(P.pos[d.id]||0);voices();show(true);if(ed)edit(true)}
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const lib=(u,g)=>self[g]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/'+u;s.onload=ok;s.onerror=()=>no(Error('lib'));document.head.append(s)});
+function htmlText(h,type='text/html'){const d=new DOMParser().parseFromString(h,type);d.querySelectorAll('script,style,head,nav').forEach(e=>e.remove());const r=d.body||d.documentElement;const w=d.createTreeWalker(r,4);let n;while(n=w.nextNode())n.data=n.data.replace(/\s+/g,' ');r.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,div,tr,br').forEach(e=>e.after('\n'));return r.textContent}
+async function pdf(buf){
+  await lib('pdf.js/3.11.174/pdf.min.js','pdfjsLib');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const d=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;let out='';
+  for(let i=1;i<=d.numPages;i++){
+    tell(`Abriendo PDF: página ${i} de ${d.numPages}`,0);
+    let y=null,h=12;
+    for(const x of (await(await d.getPage(i)).getTextContent()).items){
+      const ny=x.transform[5];if(x.str.trim()){if(y!==null&&Math.abs(ny-y)>h*1.9)out+='\n';y=ny;h=x.height||h}
+      out+=x.str+(x.hasEOL?' ':'');
+    }
+    out+=/[.!?:…»”"]\s*$/.test(out)?'\n':' ';
+  }
+  return out.replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1');
+}
+async function epub(buf){
+  await lib('jszip/3.10.1/jszip.min.js','JSZip');const z=await JSZip.loadAsync(buf),x=async p=>new DOMParser().parseFromString(await z.file(p).async('string'),'application/xml');
+  const opf=(await x('META-INF/container.xml')).getElementsByTagNameNS('*','rootfile')[0].getAttribute('full-path'),o=await x(opf),dir=opf.includes('/')?opf.replace(/[^/]+$/,''):'',items={};
+  for(const i of o.getElementsByTagNameNS('*','item'))items[i.id||i.getAttribute('id')]=i.getAttribute('href');
+  let t='';for(const r of o.getElementsByTagNameNS('*','itemref')){const h=items[r.getAttribute('idref')];const f=h&&(z.file(decodeURIComponent(new URL(h,'http://x/'+dir).pathname.slice(1))));if(f)t+=htmlText(await f.async('string'))+'\n'}
+  return t;
+}
+async function open(f){
+  if(!f)return;const ext=f.name.split('.').pop().toLowerCase();playing=false;halt();ui();tell('Abriendo '+f.name+'…',0);
+  try{
+    let t;
+    if(ext==='pdf')t=await pdf(await f.arrayBuffer());
+    else if(ext==='epub')t=await epub(await f.arrayBuffer());
+    else if(ext==='docx'){await lib('mammoth/1.6.0/mammoth.browser.min.js','mammoth');t=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+    else if(/^html?$/.test(ext))t=htmlText(await f.text());
+    else if(/^(txt|md|csv|log|json|srt)$/.test(ext)||f.type.startsWith('text/'))t=await f.text();
+    else return tell('Ese formato no se puede leer. Usa PDF, DOCX, EPUB, TXT, MD, CSV o HTML.');
+    t=t.replace(/\r/g,'').replace(/[ \t\u00a0]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+    if(!t)return tell(ext==='pdf'?'Este PDF no tiene texto: parece escaneado y necesita OCR primero.':'El archivo no tiene texto.');
+    load({id:nid(),title:f.name.replace(/\.[^.]+$/,''),text:t});saveDoc();tell('Listo para leer.',2500);
+  }catch(e){console.error(e);tell(e.name==='PasswordException'?'El PDF tiene contraseña. Quítasela y vuelve a abrirlo.':e.message==='lib'?'No se pudo cargar el lector de ese formato. Revisa tu conexión.':'No se pudo abrir el archivo. Puede estar dañado.')}
+}
+async function library(){
+  if(!$('edit').hidden)edit(false);
+  const a=(await all().catch(()=>[])).sort((x,y)=>(y.when||0)-(x.when||0));
+  $('list').replaceChildren(...a.map(d=>{
+    const li=document.createElement('li'),b=document.createElement('button'),x=document.createElement('button'),s=document.createElement('small');
+    b.className='o';b.textContent=d.title||'Sin título';s.textContent=`${Math.round(100*(P.pos[d.id]||0)/d.text.length)} % leído, ${d.text.trim().split(/\s+/).length.toLocaleString('es')} palabras`;b.append(s);
+    b.onclick=()=>{$('lib').close();load(d)};
+    x.textContent='Eliminar';x.onclick=async()=>{if(!x.dataset.y){x.dataset.y=1;x.textContent='¿Seguro?';return}await del(d.id);delete P.pos[d.id];saveP();li.remove();if(d.id===doc.id)load({id:'ejemplo',title:'Texto de ejemplo',text:SAMPLE})};
+    li.append(b,x);return li}));
+  if(!a.length){const li=document.createElement('li');li.textContent='Aún no hay textos guardados. Pulsa Nuevo o abre un archivo.';$('list').append(li)}
+  if(!$('lib').open)$('lib').showModal();
+}
+
+/* ---------- Eventos ---------- */
+const size=d=>{P.fs=Math.max(15,Math.min(34,P.fs+d));document.body.style.setProperty('--fs',P.fs+'px');saveP()};
+const rOut=()=>$('rOut').textContent=P.rate.toFixed(1).replace('.',',')+'×';
+$('play').onclick=toggle;$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('seek').oninput=e=>{cur=+e.target.value;off=0;show(true)};$('seek').onchange=e=>go(+e.target.value);
+$('rate').value=P.rate;$('rate').oninput=e=>{P.rate=+e.target.value;rOut();saveP()};
+$('rate').onchange=()=>{show();if(isC()&&(playing||held))tts.setRate(useRate());else if(playing)start()};
+$('voice').onchange=e=>{const was=playing;halt();P.voice[lang]=e.target.value;saveP();where();show();if(was)start()};
+const revoice=()=>{const was=playing;playing=false;halt();voices();show();ui();if(was)start()};
+$('hide').onclick=()=>{const k=$('voice').value;if(!k||P.hide.includes(k))return;P.hide.push(k);delete P.voice[lang];saveP();revoice()};
+$('unhide').onclick=()=>{P.hide=[];saveP();revoice()};
+$('read').onclick=e=>{const s=e.target.closest('[data-i]');if(!s||String(getSelection()))return;cur=+s.dataset.i;off=0;start()};
+$('bNew').onclick=()=>{if(!$('edit').hidden)edit(false);load({id:nid(),title:'Texto nuevo',text:''},true)};
+$('bOpen').onclick=()=>$('file').click();$('file').onchange=e=>{open(e.target.files[0]);e.target.value=''};
+$('bEdit').onclick=()=>edit($('edit').hidden);$('bLib').onclick=library;$('libX').onclick=()=>$('lib').close();
+$('bSm').onclick=()=>size(-2);$('bLg').onclick=()=>size(2);
+$('title').oninput=e=>{doc.title=e.target.value;later()};
+$('edit').oninput=e=>{doc.text=e.target.value;if(doc.title==='Texto nuevo'&&doc.text.trim()){doc.title=doc.text.trim().split('\n')[0].slice(0,60);$('title').value=doc.title}later()};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,button,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='ArrowRight')go(cur+1)});
+let dragT;addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false;clearTimeout(dragT);dragT=setTimeout(()=>$('drop').hidden=true,200)});
+addEventListener('drop',e=>{e.preventDefault();$('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)open(f)});
+addEventListener('pagehide',()=>{halt();if(doc.id!=='ejemplo')saveDoc()});
+
+const last=P.last;size(0);rOut();load(doc);
+if(synth)synth.onvoiceschanged=()=>{if(!playing)voices()};
+if(last&&last!=='ejemplo')get(last).then(d=>{if(d&&!playing&&doc.id==='ejemplo')load(d)}).catch(()=>{});
+Promise.resolve(window.claude?.use?.('tts')).then(t=>{if(!t)return;tts=t;hook();if(!playing)voices()}).catch(()=>{});
+}
+</script>
+</body></html>

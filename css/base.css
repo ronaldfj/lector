@@ -1,0 +1,126 @@
+/* Colores, tipografía y piezas comunes a todas las pantallas. */
+
+:root {
+  color-scheme: light dark;
+  --background: #fff;
+  --text: #15201f;
+  --text-dim: #566361;
+  --line: #dbe1e0;
+  --surface: #eef3f2;
+  --sentence: #ffe45c;
+  --word: #ffb800;
+  --bar: #0f3d46;
+  --on-bar: #fff;
+  --on-bar-dim: #b4d0d4;
+  --accent: #ffe45c;
+  --on-accent: #12292e;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --serif: ui-serif, 'New York', Georgia, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1719;
+    --text: #e9efee;
+    --text-dim: #9fb0ae;
+    --line: #2a393b;
+    --surface: #1b282b;
+    --sentence: #5c5210;
+    --word: #a88a00;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+  font: 17px/1.5 -apple-system, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Cada pantalla ocupa todo el alto: el centro se desplaza y el pie queda fijo. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.screen > main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+
+button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation; /* evita el zoom por doble toque */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:active { opacity: .6; }
+button:disabled { opacity: .35; }
+:focus-visible { outline: 3px solid #2a93a5; outline-offset: 2px; }
+
+svg { display: block; width: 26px; height: 26px; fill: currentColor; }
+svg .stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.button {
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.button.primary { background: var(--accent); color: var(--on-accent); }
+.text-button { padding: 0 10px; font-weight: 600; }
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+#toast {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(var(--safe-bottom) + 176px); /* encima de los botones del pie */
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--background);
+  font-weight: 500;
+  box-shadow: 0 6px 24px #0004;
+}
+
+/* Al escribir, el teclado tapa la parte de abajo: el aviso pasa arriba. */
+body:has(#reader:not([hidden]) #editor:not([hidden])) #toast { top: calc(var(--safe-top) + 64px); bottom: auto; }
+
+#toast span { padding: 6px 0; overflow-wrap: anywhere; }
+#toast button { flex: none; font-weight: 700; text-decoration: underline; }

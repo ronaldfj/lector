@@ -1,0 +1,107 @@
+/* Pantalla de lectura: cabecera, texto y reproductor. */
+
+.reader-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: calc(var(--safe-top) + 4px) 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+#docTitle {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+/* --- Texto --- */
+
+#text, #editor {
+  display: block;
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 24px 22px;
+  font-family: var(--serif);
+  font-size: var(--font-size);
+  line-height: 1.6;
+}
+
+#text { padding-bottom: 30vh; }
+#text p { margin: 0 0 .9em; overflow-wrap: break-word; }
+
+.sentence {
+  border-radius: 4px;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.sentence.current { background: var(--sentence); box-shadow: 0 0 0 3px var(--sentence); }
+/* Limitado a .sentence: si no, WebKit también pinta textos de otros paneles. */
+.sentence::highlight(word) { background-color: var(--word); }
+
+#editor { height: 100%; border: 0; border-radius: 0; outline: 0; background: none; resize: none; }
+
+/* --- Reproductor --- */
+
+#playerBar {
+  position: relative;
+  padding: 10px 18px max(10px, var(--safe-bottom));
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+#playerBar > * { max-width: 520px; margin-inline: auto; }
+
+#seek { display: block; width: 100%; height: 32px; accent-color: var(--accent); touch-action: none; }
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--on-bar-dim);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls { display: flex; align-items: center; justify-content: space-between; }
+
+.rate-button { width: 56px; height: 48px; padding: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.play-button {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.play-button svg { width: 36px; height: 36px; }
+.icon-pause, .playing .icon-play { display: none; }
+.playing .icon-pause { display: inline; }
+
+#followAgain {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  min-height: 44px;
+  transform: translateX(-50%);
+  background: var(--bar);
+  color: var(--on-bar);
+  white-space: nowrap;
+  box-shadow: 0 4px 16px #0004;
+}
+
+/* iPhone en horizontal: reproductor más bajo para dejar sitio al texto. */
+@media (max-height: 480px) {
+  #playerBar { padding-top: 2px; }
+  .play-button { width: 52px; height: 52px; }
+}

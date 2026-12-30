@@ -1,0 +1,156 @@
+// Punto de entrada: navegación entre pantallas y formas de añadir textos.
+//
+// La dirección decide la pantalla: "#id" abre ese texto y sin "#" se ve la
+// biblioteca. Así el gesto de volver del iPhone funciona solo.
+
+import { $, hideToast, showToast } from './ui.js';
+import { createDoc, getDoc, prefs, putDoc, requestPersistence, savePrefs } from './storage.js';
+import { normalizeText, titleFrom } from './text.js';
+import { ImportError, importFile } from './importers.js';
+import { renderLibrary } from './library-view.js';
+import { ReaderView } from './reader-view.js';
+import { SettingsView } from './settings-view.js';
+import { keepScreenOn } from './wake-lock.js';
+
+const SAMPLE_TEXT = `Este es un texto de ejemplo. Toca el botón amarillo y empezaré a leerlo.
+
+Mientras leo, la frase actual se resalta y la página avanza sola. Si quieres saltar a otra parte, toca cualquier frase y sigo desde ese punto.
+
+Para escuchar algo tuyo, vuelve a Mis textos y pega un texto o abre un PDF, un Word o un EPUB. Siempre recordaré dónde te quedaste.`;
+
+const reader = new ReaderView();
+const settings = new SettingsView(reader);
+
+// --- Navegación ---
+
+let newDoc = null; // texto recién creado que aún no se ha guardado
+let navigation = 0;
+
+const openDoc = (id) => (location.hash = id);
+const openLibrary = () => (location.hash = '');
+
+async function showScreen() {
+  const current = ++navigation;
+  reader.close();
+  $('settings').close();
+
+  const id = location.hash.slice(1);
+  const isNew = Boolean(id) && newDoc?.id === id;
+  const doc = isNew ? newDoc : id && (await getDoc(id).catch(() => null));
+  if (current !== navigation) return; // se cambió de pantalla mientras cargaba
+  newDoc = null;
+
+  prefs.lastDocId = doc ? doc.id : null;
+  savePrefs();
+  $('library').hidden = Boolean(doc);
+  $('reader').hidden = !doc;
+  if (doc) reader.open(doc, { editing: isNew });
+  else await renderLibrary(openDoc);
+}
+
+// --- Añadir textos ---
+
+async function addDoc(title, text) {
+  const doc = createDoc(title, text);
+  try {
+    await putDoc(doc);
+  } catch {
+    showToast('No se pudo guardar. Puede que falte espacio en el dispositivo.');
+    return;
+  }
+  requestPersistence();
+  openDoc(doc.id);
+}
+
+function writeText() {
+  newDoc = createDoc('', '');
+  openDoc(newDoc.id);
+}
+
+async function pasteText() {
+  let clipboard;
+  try {
+    clipboard = await navigator.clipboard.readText();
+  } catch {
+    // Sin permiso para leer el portapapeles: se pega a mano en el editor.
+    writeText();
+    showToast('Mantén el dedo sobre la pantalla y elige Pegar.');
+    return;
+  }
+  const text = normalizeText(clipboard);
+  if (text) await addDoc(titleFrom(text), text);
+  else showToast('No hay texto copiado. Copia algo primero y vuelve aquí.');
+}
+
+async function openFile(file) {
+  if (!file) return;
+  showToast(`Abriendo ${file.name}…`, { duration: 0 });
+  try {
+    const { title, text } = await importFile(file, (message) => showToast(message, { duration: 0 }));
+    hideToast();
+    await addDoc(title, text);
+  } catch (error) {
+    if (!(error instanceof ImportError)) console.error(error);
+    showToast(error instanceof ImportError ? error.message : 'No se pudo abrir el archivo.');
+  }
+}
+
+// --- Eventos ---
+
+$('back').onclick = openLibrary;
+$('pasteText').onclick = pasteText;
+$('writeText').onclick = writeText;
+$('openSample').onclick = () => addDoc('Texto de ejemplo', SAMPLE_TEXT);
+$('openFile').onclick = () => $('filePicker').click();
+$('filePicker').onchange = (event) => {
+  openFile(event.target.files[0]);
+  event.target.value = ''; // permite volver a elegir el mismo archivo
+};
+
+addEventListener('hashchange', showScreen);
+addEventListener('pagehide', () => reader.flush());
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    reader.flush();
+  } else if (reader.player.playing) {
+    keepScreenOn(true); // iOS libera el bloqueo al salir de la app
+    reader.player.recover();
+  }
+});
+
+// Las voces pueden llegar tarde: se actualiza la lista si está a la vista.
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
+  if ($('settings').open) settings.render();
+});
+
+// Uso en ordenador: teclado y arrastrar archivos.
+addEventListener('keydown', (event) => {
+  const isBusy = $('reader').hidden || $('playerBar').hidden || $('settings').open;
+  if (isBusy || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest('input, textarea, button')) return;
+  const actions = {
+    ' ': () => reader.togglePlay(),
+    ArrowLeft: () => $('previous').click(),
+    ArrowRight: () => $('next').click(),
+  };
+  if (!actions[event.key]) return;
+  event.preventDefault();
+  actions[event.key]();
+});
+addEventListener('dragover', (event) => event.preventDefault());
+addEventListener('drop', (event) => {
+  event.preventDefault();
+  openFile(event.dataTransfer.files[0]);
+});
+
+// --- Inicio ---
+
+reader.applySettings();
+$('installHint').hidden = navigator.standalone !== false; // solo existe en Safari de iOS
+window.speechSynthesis?.getVoices(); // inicia la carga de voces
+if (!location.hash && prefs.lastDocId) openDoc(prefs.lastDocId); // retoma la última lectura
+else showScreen();
+
+// En local no se registra, para ver siempre los cambios recién hechos.
+if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(console.error);

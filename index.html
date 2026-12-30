@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lector</title>
+  <meta name="description" content="Escucha en voz alta tus textos, PDF, Word y EPUB.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1719" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lector">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/library.css">
+  <link rel="stylesheet" href="css/reader.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+  <!-- Pantalla 1: Mis textos -->
+  <section id="library" class="screen" hidden>
+    <main class="library-content">
+      <h1>Mis textos</h1>
+      <ul id="docList"></ul>
+      <div id="emptyLibrary" hidden>
+        <p>Pega un texto o abre un PDF, Word o EPUB, y lo escucharás en voz alta.</p>
+        <button id="openSample" class="button">Probar con un ejemplo</button>
+      </div>
+      <p id="installHint" hidden>Para instalar la app, toca Compartir y elige «Añadir a pantalla de inicio».</p>
+    </main>
+    <footer class="add-bar">
+      <button id="pasteText" class="button primary">Pegar texto</button>
+      <button id="openFile" class="button">Abrir archivo</button>
+      <button id="writeText" class="button">Escribir</button>
+    </footer>
+    <input id="filePicker" type="file" hidden
+      accept=".pdf,.docx,.epub,.txt,.md,.csv,.html,.htm,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/*">
+  </section>
+
+  <!-- Pantalla 2: Lectura -->
+  <section id="reader" class="screen" hidden>
+    <header class="reader-header">
+      <button id="back" class="icon-button" aria-label="Volver a Mis textos">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" class="stroke"/></svg>
+      </button>
+      <input id="docTitle" aria-label="Título del texto" autocomplete="off" enterkeyhint="done">
+      <button id="editToggle" class="text-button">Editar</button>
+    </header>
+
+    <main id="readerContent">
+      <article id="text"></article>
+      <textarea id="editor" hidden aria-label="Texto a leer" placeholder="Pega o escribe aquí el texto que quieres escuchar."></textarea>
+    </main>
+
+    <footer id="playerBar">
+      <button id="followAgain" class="button" hidden>Volver a la lectura</button>
+      <input id="seek" type="range" min="0" value="0" aria-label="Posición en el texto">
+      <div class="progress-labels"><span id="percent"></span><span id="remaining"></span></div>
+      <div class="controls">
+        <button id="cycleRate" class="rate-button"></button>
+        <button id="previous" class="icon-button" aria-label="Frase anterior">
+          <svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM19 5v14L9.500 12z"/></svg>
+        </button>
+        <button id="play" class="play-button" aria-label="Reproducir">
+          <svg viewBox="0 0 24 24">
+            <path class="icon-play" d="M8 4v16l13-8z"/>
+            <path class="icon-pause" d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z"/>
+          </svg>
+        </button>
+        <button id="next" class="icon-button" aria-label="Frase siguiente">
+          <svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/></svg>
+        </button>
+        <button id="openSettings" class="icon-button" aria-label="Ajustes de voz y letra">
+          <svg viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 4v6M9 14v6" class="stroke"/></svg>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Panel de ajustes -->
+  <dialog id="settings" autofocus aria-labelledby="settingsTitle">
+    <header class="settings-header">
+      <h2 id="settingsTitle">Ajustes</h2>
+      <button id="closeSettings" class="text-button">Listo</button>
+    </header>
+    <div class="setting">
+      <span>Velocidad</span>
+      <div class="stepper">
+        <button id="slower" aria-label="Más lento">−</button>
+        <output id="rateValue"></output>
+        <button id="faster" aria-label="Más rápido">+</button>
+      </div>
+    </div>
+    <div class="setting">
+      <span>Tamaño de letra</span>
+      <div class="stepper">
+        <button id="smallerText" aria-label="Letra más pequeña">A−</button>
+        <output id="fontSizeValue"></output>
+        <button id="largerText" aria-label="Letra más grande">A+</button>
+      </div>
+    </div>
+    <div id="voiceList"></div>
+    <button id="restoreVoices" class="text-button" hidden></button>
+    <p class="hint">En el iPhone puedes descargar más voces en Ajustes › Accesibilidad, en el apartado de lectura en voz alta. Safari no siempre las muestra todas.</p>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
