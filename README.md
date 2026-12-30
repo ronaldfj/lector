@@ -17,7 +17,7 @@ No hay dependencias que instalar ni compilación.
 ```sh
 npm start          # abre http://localhost:8080
 npm test           # pruebas de la lógica de texto y del service worker
-npm run build:sw   # obligatorio antes de publicar cualquier cambio
+npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en package.json
 ```
 
 `build:sw` cambia la versión de `sw.js`. Sin ese paso, los dispositivos instalados seguirían con la copia antigua. La versión nueva aparece la segunda vez que se abre la app.
@@ -33,10 +33,13 @@ npm run build:sw   # obligatorio antes de publicar cualquier cambio
 | `js/text-view.js` | Pintar, resaltar y seguir el texto |
 | `js/settings-view.js` | Panel de ajustes |
 | `js/player.js` | Reproductor: frase actual, pausa y saltos |
-| `js/silent-mode.js` | Que la voz suene con el iPhone en silencio |
-| `js/speech-system.js` | Voz del dispositivo |
-| `js/speech-google.js` | Voz de Google: descarga y reproduce el audio |
-| `js/google-api.js` | Clave, voces y audio de Google Cloud |
+| `js/silent-track.js` | Evitar que iOS suspenda la app entre frases |
+| `js/speech-system.js` | Voz de Apple |
+| `js/speech-audio.js` | Voz natural: reproduce el audio de cada frase |
+| `js/natural-voices.js` | Descargar voces naturales y generar su audio |
+| `js/natural-worker.js` | Hilo que ejecuta el modelo de voz |
+| `js/wav.js` | Crear archivos de sonido |
+| `js/updates.js` | Versión y actualizaciones |
 | `js/voices.js` | Qué voces se ofrecen y cuál se usa |
 | `js/importers.js` | De archivo a texto |
 | `js/text.js` | Idioma, frases y formatos (funciones puras) |
@@ -46,14 +49,19 @@ npm run build:sw   # obligatorio antes de publicar cualquier cambio
 | `vendor/` | pdf.js 3.11.174, JSZip 3.10.1 y Mammoth 1.13.1 |
 | `original/` | Versión inicial en un solo archivo |
 
-## Voces de Google
+## Voces naturales
 
-Son opcionales. Cada persona pone en Ajustes su propia clave de Google Cloud, que se guarda solo en su dispositivo. **Nunca escribas una clave en el código: el repositorio es público.**
+Son voces libres de [Piper](https://huggingface.co/rhasspy/piper-voices) que generan el audio en el propio dispositivo. Al descargar la primera se guardan también 29 MB del motor (`vendor/piper/`); después funcionan sin conexión. Para añadir otra, basta con una línea en `NATURAL_VOICES`, en `js/natural-voices.js`.
 
-Conviene restringir la clave en Google Cloud a la API Cloud Text-to-Speech y a la web `https://ronaldfj.github.io/*`.
+| Componente | Licencia |
+| --- | --- |
+| Voz `es_ES-davefx-medium` | CC0 |
+| Voz `es_MX-claude-high` | Apache 2.0 |
+| [piper-wasm](https://www.npmjs.com/package/@diffusionstudio/piper-wasm) 1.0.0 (`piper_phonemize`) | MIT; incluye [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL 3.0 |
+| ONNX Runtime Web 1.18.0 | MIT |
 
 ## Límites de iOS
 
-- La voz del dispositivo se detiene al bloquear el iPhone o cambiar de app. La pantalla se mantiene encendida al leer y la lectura se retoma al volver.
+- Las voces de Apple se callan en modo silencio y al apagar la pantalla. Las naturales suenan como música.
 - Safari decide qué voces ofrece a las páginas web; no siempre incluye las descargadas ni las de Siri.
 - Los PDF escaneados no contienen texto y no se pueden leer.

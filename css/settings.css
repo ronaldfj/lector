@@ -42,17 +42,10 @@
 .stepper button { width: 54px; font-size: 19px; font-weight: 600; }
 .stepper output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 
-summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
-details ol { margin: 0; padding-left: 22px; }
-
-details p { margin: 0 0 8px; }
 .setting small { display: block; color: var(--text-dim); font-size: 14px; }
 #settings a { color: inherit; }
 
-#googleForm { display: flex; gap: 8px; margin-top: 12px; }
-#googleKey { flex: 1; min-width: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-
-#voiceList h3 { margin: 18px 0 4px; color: var(--text-dim); font-size: 15px; }
+#settings h3 { margin: 18px 0 4px; color: var(--text-dim); font-size: 15px; }
 
 .voice { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 
@@ -63,4 +56,4 @@ details p { margin: 0 0 8px; }
 
 .voice-hide { padding: 0 0 0 12px; color: var(--text-dim); font-size: 15px; }
 
-.hint { margin: 16px 0 0; color: var(--text-dim); font-size: 14px; }
+.hint { margin: 8px 0 0; color: var(--text-dim); font-size: 14px; }

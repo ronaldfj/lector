@@ -1,5 +1,6 @@
-// Lista de voces del dispositivo: cuáles mostrar, en qué orden y cuál usar.
+// Qué voces mostrar, en qué orden y cuál usar.
 
+import { isDownloaded, NATURAL_VOICES } from './natural-voices.js';
 import { prefs, savePrefs } from './storage.js';
 
 // Voces antiguas o de efecto que suenan robóticas; se reconocen por el nombre.
@@ -14,7 +15,7 @@ const isHidden = (voice) => prefs.hiddenVoices.includes(voice.voiceURI);
 const languageTag = (voice) => voice.lang.replace('_', '-');
 
 const systemVoices = () => window.speechSynthesis?.getVoices() ?? [];
-const allVoices = () => [...prefs.googleVoices, ...systemVoices()];
+const allVoices = () => [...NATURAL_VOICES.filter(isDownloaded), ...systemVoices()];
 
 /** Primero las de alta calidad y después las del país del usuario. */
 function score(voice) {
@@ -31,21 +32,13 @@ function systemVoicesFor(lang) {
   return usable.sort((a, b) => score(b) - score(a));
 }
 
-function googleVoicesFor(lang, tier) {
-  return prefs.googleVoices
-    .filter((voice) => voice.tier === tier && speaks(voice, lang) && !isHidden(voice))
-    .sort((a, b) => score(b) - score(a));
-}
-
-/** Grupos para el selector: primero el idioma del texto y después el otro. */
+/** Voces del sistema para el selector: primero el idioma del texto y después el otro. */
 export function voiceGroups(lang) {
   const other = lang === 'es' ? 'en' : 'es';
   return [lang, other]
-    .flatMap((code) => [
-      { label: `Google HD en ${LANGUAGE_NAMES[code]}`, voices: googleVoicesFor(code, 'hd'), collapsible: true },
-      { label: `Google WaveNet en ${LANGUAGE_NAMES[code]}`, voices: googleVoicesFor(code, 'wavenet'), collapsible: true },
-      { label: `Voces del dispositivo en ${LANGUAGE_NAMES[code]}`, voices: systemVoicesFor(code) },
-    ])
+    .map((code) => (
+      { label: `Voces de Apple en ${LANGUAGE_NAMES[code]}`, voices: systemVoicesFor(code) }
+    ))
     .filter((group) => group.voices.length);
 }
 
@@ -83,6 +76,5 @@ export function describeVoice(voice) {
   } catch {
     // Etiqueta de idioma no estándar: se muestra tal cual.
   }
-  if (voice.engine === 'google') return [language, voice.gender].filter(Boolean).join(' · ');
   return voice.localService ? language : `${language} · en línea: envía el texto al proveedor`;
 }

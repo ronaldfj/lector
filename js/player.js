@@ -1,11 +1,11 @@
 // Reproductor: qué frase toca, pausar, saltar y reanudar. No toca la página:
-// avisa con callbacks. El sonido lo ponen SystemSpeech y GoogleSpeech.
+// avisa con callbacks. El sonido lo ponen SystemSpeech y AudioSpeech.
 
-import { startSilentTrack, stopSilentTrack } from './silent-mode.js';
-import { GoogleSpeech } from './speech-google.js';
+import { AudioSpeech } from './speech-audio.js';
 import { SystemSpeech } from './speech-system.js';
 
 const RESTART_DELAY = 80; // Safari ignora speak() justo después de cancel().
+const LOOKAHEAD = 40; // frases siguientes que se anuncian a la voz natural
 
 const ERROR_MESSAGES = {
   'not-allowed': 'Toca reproducir otra vez para activar el audio.',
@@ -22,7 +22,7 @@ export class Player {
   #session = 0; // cambia al parar; invalida los avisos de lecturas anteriores
   #useSystemVoice = false; // true si la voz elegida no pudo sonar
   #system = new SystemSpeech();
-  #google = new GoogleSpeech();
+  #natural = new AudioSpeech();
 
   /**
    * @param getVoice    () => voz a utilizar, o null para la del sistema
@@ -43,12 +43,12 @@ export class Player {
     this.#sentences = sentences;
     this.index = index;
     this.#resumePoint = 0;
+    this.#prepare();
   }
 
   play() {
     if (!this.#sentences.length) return;
     const mustWait = this.#stopSpeech();
-    startSilentTrack();
     this.#setPlaying(true);
     const session = this.#session;
     this.#afterStop(mustWait, () => this.#speak(session));
@@ -57,8 +57,6 @@ export class Player {
   /** Conserva el punto actual, así que play() sigue desde el mismo sitio. */
   pause() {
     this.#stopSpeech();
-    stopSilentTrack();
-    if (isGoogle(this.options.getVoice())) this.#setFallback(false); // al reanudar se reintenta
     this.#setPlaying(false);
   }
 
@@ -88,14 +86,13 @@ export class Player {
 
   /** iOS puede cortar la voz en segundo plano: al volver se retoma donde iba. */
   recover() {
-    if (this.playing && !this.#system.active && !this.#google.active) this.play();
+    if (this.playing && !this.#system.active && !this.#natural.active) this.play();
   }
 
   /** Muestra breve de una voz. */
   preview(voice, text) {
     const mustWait = this.#stopSpeech();
     this.pause();
-    startSilentTrack();
     const session = this.#session;
     const ifCurrent = (action) => (...values) => {
       if (session === this.#session) action(...values);
@@ -103,30 +100,41 @@ export class Player {
     this.#afterStop(mustWait, ifCurrent(() => {
       this.#engineFor(voice).speak({
         ...this.#baseRequest(text, voice),
-        onEnd: ifCurrent(stopSilentTrack),
-        onError: ifCurrent((code, message) => this.#fail(code, message)),
+        onEnd: ifCurrent(() => this.pause()),
+        onError: ifCurrent((code) => this.#fail(code)),
       });
     }));
   }
 
   #speak(session) {
     if (session !== this.#session) return;
-    const chosen = this.options.getVoice();
-    if (isGoogle(chosen) && !navigator.onLine) this.#setFallback(true);
-    const voice = this.#useSystemVoice ? null : chosen;
+    const voice = this.#useSystemVoice ? null : this.options.getVoice();
     const ifCurrent = (action) => (...values) => {
       if (session === this.#session) action(...values);
     };
     this.#engineFor(voice).speak({
       ...this.#baseRequest(this.#sentences[this.index].text, voice),
       from: this.#resumePoint,
-      nextText: this.#sentences[this.index + 1]?.text,
+      nextTexts: this.#nextTexts(),
       onStart: ifCurrent(() => (this.status = 'la voz arrancó')),
       onProgress: ifCurrent((point) => (this.#resumePoint = point)),
       onWord: ifCurrent(this.options.onWord),
       onEnd: ifCurrent(() => this.#advance(session)),
-      onError: ifCurrent((code, message) => this.#handleError(code, message, voice)),
+      onError: ifCurrent((code) => this.#handleError(code, voice)),
     });
+  }
+
+  /** Genera ya la primera frase para que reproducir responda al instante. */
+  #prepare() {
+    const voice = this.options.getVoice();
+    if (!isNatural(voice) || !this.#sentences.length) return;
+    this.#natural.prepare(voice, this.#sentences[this.index].text, this.#nextTexts()).catch((error) => {
+      if (error.missing) this.options.onMessage('El iPhone borró la voz natural. Descárgala de nuevo en Ajustes.');
+    });
+  }
+
+  #nextTexts() {
+    return this.#sentences.slice(this.index + 1, this.index + LOOKAHEAD).map(({ text }) => text);
   }
 
   #baseRequest(text, voice) {
@@ -144,7 +152,7 @@ export class Player {
   }
 
   #engineFor(voice) {
-    return isGoogle(voice) ? this.#google : this.#system;
+    return isNatural(voice) ? this.#natural : this.#system;
   }
 
   #advance(session) {
@@ -160,41 +168,34 @@ export class Player {
     this.options.onFinish();
   }
 
-  #handleError(code, message, voice) {
+  #handleError(code, voice) {
     if (code === 'interrupted' || code === 'canceled') {
       this.pause();
       return;
     }
-    // La voz elegida no arranca o no hay internet: se sigue con la del sistema.
-    if (voice && (code === 'no-start' || code === 'offline')) {
+    // La voz elegida no pudo sonar: se sigue con la del sistema.
+    if (voice && (code === 'no-start' || code === 'natural-failed')) {
       this.status = `${voice.name} no arrancó (${code})`;
-      this.#setFallback(true);
+      this.#useSystemVoice = true;
+      this.#resumePoint = 0;
+      this.options.onMessage(`${voice.name} no pudo sonar: sigo con la voz del iPhone.`);
       this.play();
       return;
     }
     // En segundo plano iOS puede negarse a iniciar audio: recover() lo retoma.
     if (code === 'not-allowed' && document.hidden) return;
-    this.#fail(code, message);
+    this.#fail(code);
   }
 
-  #fail(code, message) {
+  #fail(code) {
     this.status = `error: ${code}`;
     this.pause();
-    this.options.onMessage(ERROR_MESSAGES[code] ?? (message || 'Esa voz falló. Elige otra en Ajustes.'));
-  }
-
-  #setFallback(useSystemVoice) {
-    if (this.#useSystemVoice === useSystemVoice) return;
-    this.#useSystemVoice = useSystemVoice;
-    this.#resumePoint = 0; // cada voz mide el punto de reanudación de otra forma
-    if (useSystemVoice && isGoogle(this.options.getVoice())) {
-      this.options.onMessage('Sin conexión con Google: sigo con la voz del iPhone.');
-    }
+    this.options.onMessage(ERROR_MESSAGES[code] ?? 'Esa voz falló. Elige otra en Ajustes.');
   }
 
   #stopSpeech() {
     this.#session++;
-    this.#google.stop();
+    this.#natural.stop();
     return this.#system.stop();
   }
 
@@ -211,4 +212,4 @@ export class Player {
   }
 }
 
-const isGoogle = (voice) => voice?.engine === 'google';
+const isNatural = (voice) => voice?.engine === 'natural';

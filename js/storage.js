@@ -10,15 +10,15 @@ const DEFAULT_PREFS = {
   voiceByLang: {}, // { es: voiceURI, en: voiceURI }
   hiddenVoices: [], // voiceURI de las voces que no se quieren ver
   positions: {}, // { idDelTexto: posición en caracteres }
-  googleKey: null, // clave de Google Cloud del usuario
-  googleVoices: [], // voces de Google disponibles con esa clave
-  googleUsage: { month: '', characters: 0 },
+  naturalVoices: [], // id de las voces naturales descargadas
   lastDocId: null, // texto que se reabre al iniciar
 };
 
+/** Lee solo las preferencias conocidas: descarta las de versiones anteriores. */
 function readPrefs() {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY)) || {};
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY)) || {};
+    return Object.fromEntries(Object.entries(saved).filter(([key]) => key in DEFAULT_PREFS));
   } catch {
     return {};
   }

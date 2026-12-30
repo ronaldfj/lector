@@ -1,4 +1,5 @@
 // Actualiza en sw.js la lista de archivos y una versión calculada con su contenido.
+// También copia la versión de package.json a js/version.js.
 // Con --check solo comprueba que esté al día (lo usan las pruebas).
 
 import { createHash } from 'node:crypto';
@@ -8,9 +9,18 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const FOLDERS = ['css', 'js', 'icons', 'vendor'];
 
+const { version: appVersion } = JSON.parse(readFileSync(`${root}package.json`, 'utf8'));
+const versionFile = `${root}js/version.js`;
+const versionCode = `// Generado por tools/build-sw.js a partir de package.json.\nexport const VERSION = '${appVersion}';\n`;
+if (!process.argv.includes('--check')) writeFileSync(versionFile, versionCode);
+
 const files = ['index.html', 'manifest.webmanifest'];
 for (const folder of FOLDERS) {
-  const names = readdirSync(root + folder).filter((name) => !name.startsWith('.')).sort();
+  // vendor/piper queda fuera: son 29 MB que solo se descargan con las voces naturales.
+  const names = readdirSync(root + folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+    .map((entry) => entry.name)
+    .sort();
   files.push(...names.map((name) => `${folder}/${name}`));
 }
 
@@ -25,11 +35,11 @@ const updated = current
   .replace(/const FILES = \[[^\]]*\];/, `const FILES = [\n${list}];`);
 
 if (process.argv.includes('--check')) {
-  if (current !== updated) {
-    console.error('sw.js no está al día: ejecuta "npm run build:sw".');
+  if (current !== updated || readFileSync(versionFile, 'utf8') !== versionCode) {
+    console.error('sw.js o version.js no están al día: ejecuta "npm run build:sw".');
     process.exit(1);
   }
 } else {
   writeFileSync(`${root}sw.js`, updated);
-  console.log(`sw.js actualizado: versión ${version}, ${files.length} archivos`);
+  console.log(`sw.js actualizado: ${appVersion} (${version}), ${files.length} archivos`);
 }

@@ -1,6 +1,6 @@
 // Voz del dispositivo (Web Speech API).
 //
-// Las dos voces, SystemSpeech y GoogleSpeech, se usan igual:
+// Las dos voces, SystemSpeech y AudioSpeech, se usan igual:
 //   speak({ text, voice, lang, rate, from, onStart, onProgress, onWord, onEnd, onError })
 //   stop()   detiene la voz y dice si hay que esperar un poco antes de otro speak()
 //   active   si está sonando o a punto de sonar

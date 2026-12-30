@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el dispositivo para usarla sin conexión.
 // "npm run build:sw" actualiza las dos constantes siguientes; no editarlas a mano.
-const VERSION = '44584c4a5c8a';
+const VERSION = '900cb3d5f002';
 const FILES = [
   './',
   'index.html',
@@ -10,29 +10,35 @@ const FILES = [
   'css/reader.css',
   'css/settings.css',
   'js/app.js',
-  'js/google-api.js',
   'js/importers.js',
   'js/library-view.js',
+  'js/natural-voices.js',
+  'js/natural-worker.js',
   'js/player.js',
   'js/reader-view.js',
   'js/settings-view.js',
-  'js/silent-mode.js',
-  'js/speech-google.js',
+  'js/silent-track.js',
+  'js/speech-audio.js',
   'js/speech-system.js',
   'js/storage.js',
   'js/text-view.js',
   'js/text.js',
   'js/ui.js',
+  'js/updates.js',
+  'js/version.js',
   'js/voices.js',
   'js/wake-lock.js',
+  'js/wav.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon.svg',
   'vendor/jszip.min.js',
   'vendor/mammoth.browser.min.js',
+  'vendor/ort.wasm.min.js',
   'vendor/pdf.min.js',
   'vendor/pdf.worker.min.js',
+  'vendor/piper_phonemize.js',
 ];
 
 const CACHE = `lector-${VERSION}`;
@@ -40,6 +46,7 @@ const CACHE = `lector-${VERSION}`;
 self.addEventListener('install', (event) => {
   const requests = FILES.map((file) => new Request(file, { cache: 'reload' }));
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(requests)));
+  self.skipWaiting(); // la versión nueva se usa en cuanto se recarga o se reabre la app
 });
 
 self.addEventListener('activate', (event) => {

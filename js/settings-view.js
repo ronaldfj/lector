@@ -1,9 +1,12 @@
 // Panel de ajustes: velocidad, tamaño de letra y voz.
 
 import { $, el, showToast } from './ui.js';
-import { prefs, savePrefs } from './storage.js';
+import { prefs, requestPersistence, savePrefs } from './storage.js';
 import { formatRate } from './text.js';
-import { connectGoogle, disconnectGoogle, isGoogleConnected, monthlyUsage } from './google-api.js';
+import { installUpdate, VERSION } from './updates.js';
+import {
+  deleteVoice, downloadSize, downloadVoice, isDownloaded, NATURAL_VOICES,
+} from './natural-voices.js';
 import {
   chooseVoice, countSystemVoices, currentVoice, describeVoice, hideVoice, restoreVoices, voiceGroups,
 } from './voices.js';
@@ -19,7 +22,7 @@ export class SettingsView {
   /** @param reader ReaderView a la que se aplican los cambios */
   constructor(reader) {
     this.reader = reader;
-    this.openGroups = new Set(); // grupos de voces desplegados
+    this.downloading = null; // voz natural que se está descargando
     $('openSettings').onclick = () => this.open();
     $('closeSettings').onclick = () => $('settings').close();
     $('settings').onclick = (event) => {
@@ -30,11 +33,8 @@ export class SettingsView {
     $('cycleRate').onclick = () => this.#cycleRate();
     $('smallerText').onclick = () => this.#setFontSize(prefs.fontSize - FONT.step);
     $('largerText').onclick = () => this.#setFontSize(prefs.fontSize + FONT.step);
-    $('googleForm').onsubmit = (event) => {
-      event.preventDefault(); // evita que se recargue la página
-      this.#connectGoogle();
-    };
-    $('googleDisconnect').onclick = () => this.#disconnectGoogle();
+    $('version').textContent = `Versión ${VERSION}`;
+    $('checkUpdate').onclick = () => this.#checkUpdate();
     $('restoreVoices').onclick = () => {
       restoreVoices();
       this.render();
@@ -53,15 +53,29 @@ export class SettingsView {
     $('fontSizeValue').textContent = prefs.fontSize;
     $('smallerText').disabled = prefs.fontSize <= FONT.min;
     $('largerText').disabled = prefs.fontSize >= FONT.max;
-    this.#renderGoogle();
+    this.#renderNaturalVoices();
     this.#renderVoices();
   }
 
-  #renderGoogle() {
-    const connected = isGoogleConnected();
-    $('googleSetup').hidden = connected;
-    $('googleAccount').hidden = !connected;
-    $('googleUsage').textContent = `${monthlyUsage().toLocaleString('es')} caracteres enviados este mes`;
+  #renderNaturalVoices() {
+    const selected = currentVoice(this.reader.lang);
+    $('naturalVoices').replaceChildren(
+      ...NATURAL_VOICES.map((voice) =>
+        isDownloaded(voice) ? this.#createVoiceRow(voice, selected) : this.#createDownloadRow(voice),
+      ),
+    );
+  }
+
+  #createDownloadRow(voice) {
+    const isDownloading = this.downloading === voice;
+    const button = el(
+      'button',
+      { className: 'text-button', disabled: Boolean(this.downloading), onclick: () => this.#download(voice) },
+      isDownloading ? 'Descargando…' : 'Descargar',
+    );
+    if (isDownloading) button.id = 'downloadProgress';
+    const size = el('small', {}, `${downloadSize(voice)} MB`);
+    return el('div', { className: 'setting' }, el('span', {}, voice.name, size), button);
   }
 
   #renderVoices() {
@@ -78,18 +92,8 @@ export class SettingsView {
     $('restoreVoices').textContent = `Mostrar voces ocultas (${hidden})`;
   }
 
-  /** Los grupos de Google tienen muchas voces, así que se pueden plegar. */
-  #createVoiceGroup({ label, voices, collapsible }, selected) {
-    const rows = voices.map((voice) => this.#createVoiceRow(voice, selected));
-    if (!collapsible) return el('section', {}, el('h3', {}, label), ...rows);
-
-    const group = el('details', {}, el('summary', {}, `${label} (${voices.length})`), ...rows);
-    group.open = this.openGroups.has(label) || voices.some((voice) => voice.voiceURI === selected?.voiceURI);
-    group.ontoggle = () => {
-      if (group.open) this.openGroups.add(label);
-      else this.openGroups.delete(label);
-    };
-    return group;
+  #createVoiceGroup({ label, voices }, selected) {
+    return el('section', {}, el('h3', {}, label), ...voices.map((voice) => this.#createVoiceRow(voice, selected)));
   }
 
   #createVoiceRow(voice, selected) {
@@ -100,9 +104,17 @@ export class SettingsView {
     );
     choose.setAttribute('aria-pressed', voice.voiceURI === selected?.voiceURI);
 
-    const hide = el('button', { className: 'voice-hide', onclick: () => this.#hideVoice(voice) }, 'Ocultar');
-    hide.setAttribute('aria-label', `Ocultar la voz ${voice.name}`);
-    return el('div', { className: 'voice' }, choose, hide);
+    return el('div', { className: 'voice' }, choose, this.#createRemoveButton(voice));
+  }
+
+  /** Las voces naturales se borran del dispositivo; las de Apple solo se ocultan. */
+  #createRemoveButton(voice) {
+    const isNatural = voice.engine === 'natural';
+    const label = isNatural ? 'Borrar' : 'Ocultar';
+    const onclick = () => (isNatural ? this.#deleteVoice(voice) : this.#hideVoice(voice));
+    const button = el('button', { className: 'voice-hide', onclick }, label);
+    button.setAttribute('aria-label', `${label} la voz ${voice.name}`);
+    return button;
   }
 
   /** Si se está leyendo, continúa con la voz nueva; si no, suena una muestra. */
@@ -122,26 +134,42 @@ export class SettingsView {
     if (wasSelected) this.reader.player.voiceChanged();
   }
 
-  async #connectGoogle() {
-    const key = $('googleKey').value.trim();
-    if (!key) return;
-    $('googleConnect').disabled = true;
+  async #download(voice) {
+    this.downloading = voice;
+    this.render();
+    requestPersistence();
     try {
-      await connectGoogle(key);
-      $('googleKey').value = '';
-      this.render();
-      showToast('Conectado. Elige una voz de Google en la lista.');
+      await downloadVoice(voice, (percent) => {
+        $('downloadProgress').textContent = `${percent} %`;
+      });
+      this.downloading = null;
+      chooseVoice('es', voice);
+      this.reader.player.voiceChanged();
+      showToast(`${voice.name} está lista.`);
     } catch (error) {
-      showToast(error.message, { duration: 9000 });
-    } finally {
-      $('googleConnect').disabled = false;
+      console.error(error);
+      this.downloading = null;
+      showToast('No se pudo descargar la voz. Revisa tu conexión y el espacio libre.');
     }
+    this.render();
   }
 
-  #disconnectGoogle() {
-    disconnectGoogle();
+  async #deleteVoice(voice) {
+    const wasSelected = voice.voiceURI === currentVoice(this.reader.lang)?.voiceURI;
+    await deleteVoice(voice).catch(console.error);
+    if (wasSelected) this.reader.player.voiceChanged();
     this.render();
-    this.reader.player.voiceChanged();
+  }
+
+  async #checkUpdate() {
+    $('checkUpdate').disabled = true;
+    try {
+      if (await installUpdate()) location.reload();
+      else showToast('Ya tienes la última versión.');
+    } catch {
+      showToast('No se pudo comprobar. Revisa tu conexión.');
+    }
+    $('checkUpdate').disabled = false;
   }
 
   #setRate(rate) {
