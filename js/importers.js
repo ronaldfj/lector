@@ -1,6 +1,9 @@
 // Convierte archivos (PDF, Word, EPUB, HTML, texto) en texto plano.
 // Las librerías están en vendor/ y solo se cargan cuando hacen falta.
 
+import { extractChapters } from './chapters.js';
+import { readEpubText } from './epub.js';
+import { htmlToText } from './html-text.js';
 import { normalizeText } from './text.js';
 
 /** Error cuyo mensaje se puede enseñar tal cual al usuario. */
@@ -24,8 +27,9 @@ export async function importFile(file, onProgress) {
   if (!read) throw new ImportError('Ese formato no se puede leer. Usa PDF, Word (.docx), EPUB o TXT.');
 
   let text;
+  let chapters;
   try {
-    text = normalizeText(await read(file, onProgress));
+    ({ text, chapters } = extractChapters(normalizeText(await read(file, onProgress))));
   } catch (error) {
     if (error instanceof ImportError) throw error;
     console.error(error);
@@ -35,14 +39,14 @@ export async function importFile(file, onProgress) {
     throw new ImportError('No se pudo abrir el archivo. Puede estar dañado.');
   }
 
-  if (!text) {
+  if (!text.trim()) {
     throw new ImportError(
       extension === 'pdf'
         ? 'Este PDF no tiene texto: parece escaneado.'
         : 'El archivo no tiene texto.',
     );
   }
-  return { title: file.name.replace(/\.[^.]+$/, ''), text };
+  return { title: file.name.replace(/\.[^.]+$/, ''), text, chapters };
 }
 
 function loadLibrary(fileName, globalName) {
@@ -107,44 +111,5 @@ async function readHtml(file) {
 
 async function readEpub(file) {
   const JSZip = await loadLibrary('jszip.min.js', 'JSZip');
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
-  const readXml = async (path) =>
-    new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
-  const elements = (xml, name) => [...xml.getElementsByTagNameNS('*', name)];
-
-  // container.xml indica dónde está el índice (OPF) y este, el orden de los capítulos.
-  const container = await readXml('META-INF/container.xml');
-  const opfPath = elements(container, 'rootfile')[0].getAttribute('full-path');
-  const opf = await readXml(opfPath);
-  const hrefById = new Map(
-    elements(opf, 'item').map((item) => [item.getAttribute('id'), item.getAttribute('href')]),
-  );
-
-  let text = '';
-  for (const reference of elements(opf, 'itemref')) {
-    const href = hrefById.get(reference.getAttribute('idref'));
-    const chapter = href && zip.file(resolveZipPath(opfPath, href));
-    if (chapter) text += `${htmlToText(await chapter.async('string'))}\n`;
-  }
-  return text;
-}
-
-/** Ruta dentro del zip de un enlace relativo a otro archivo. */
-function resolveZipPath(basePath, href) {
-  return decodeURIComponent(new URL(href, `http://epub/${basePath}`).pathname.slice(1));
-}
-
-function htmlToText(html) {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  body.querySelectorAll('script, style, nav').forEach((element) => element.remove());
-
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    walker.currentNode.data = walker.currentNode.data.replace(/\s+/g, ' ');
-  }
-  body.querySelectorAll('td, th').forEach((cell) => cell.after(' '));
-  body
-    .querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, div, tr, br')
-    .forEach((block) => block.after('\n'));
-  return body.textContent;
+  return readEpubText(await JSZip.loadAsync(await file.arrayBuffer()));
 }

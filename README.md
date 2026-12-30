@@ -41,6 +41,10 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 | `js/wav.js` | Crear archivos de sonido |
 | `js/updates.js` | Versión y actualizaciones |
 | `js/voices.js` | Qué voces se ofrecen y cuál se usa |
+| `js/backup.js`, `js/backup-view.js` | Copia de seguridad: archivo y panel |
+| `js/chapters.js`, `js/chapters-view.js` | Capítulos: posiciones y panel |
+| `js/epub.js` | Texto e índice de un EPUB |
+| `js/html-text.js` | Texto de una página HTML |
 | `js/importers.js` | De archivo a texto |
 | `js/text.js` | Idioma, frases y formatos (funciones puras) |
 | `js/storage.js` | Preferencias, posiciones y textos guardados |

@@ -9,6 +9,16 @@ export function el(tag, properties = {}, ...children) {
   return element;
 }
 
+/** Prepara un panel inferior: se cierra con su botón o tocando fuera. */
+export function bindSheet(dialog, closeButton) {
+  closeButton.onclick = () => dialog.close();
+  dialog.onclick = (event) => {
+    // El fondo oscuro cuenta como parte del <dialog>: se comprueba la posición.
+    const isOutside = event.clientY < dialog.getBoundingClientRect().top;
+    if (event.target === dialog && isOutside) dialog.close();
+  };
+}
+
 let toastTimer;
 
 /**

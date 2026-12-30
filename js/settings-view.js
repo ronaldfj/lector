@@ -1,6 +1,6 @@
 // Panel de ajustes: velocidad, tamaño de letra y voz.
 
-import { $, el, showToast } from './ui.js';
+import { $, bindSheet, el, showToast } from './ui.js';
 import { prefs, requestPersistence, savePrefs } from './storage.js';
 import { formatRate } from './text.js';
 import { installUpdate, VERSION } from './updates.js';
@@ -24,10 +24,7 @@ export class SettingsView {
     this.reader = reader;
     this.downloading = null; // voz natural que se está descargando
     $('openSettings').onclick = () => this.open();
-    $('closeSettings').onclick = () => $('settings').close();
-    $('settings').onclick = (event) => {
-      if (event.target === $('settings')) this.#closeIfOutside(event);
-    };
+    bindSheet($('settings'), $('closeSettings'));
     $('slower').onclick = () => this.#setRate(prefs.rate - RATE.step);
     $('faster').onclick = () => this.#setRate(prefs.rate + RATE.step);
     $('cycleRate').onclick = () => this.#cycleRate();
@@ -191,10 +188,5 @@ export class SettingsView {
     savePrefs();
     this.render();
     this.reader.applySettings();
-  }
-
-  /** El fondo oscuro cuenta como parte del <dialog>: se comprueba la posición. */
-  #closeIfOutside(event) {
-    if (event.clientY < $('settings').getBoundingClientRect().top) $('settings').close();
   }
 }

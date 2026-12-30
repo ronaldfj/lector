@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/library.css">
   <link rel="stylesheet" href="css/reader.css">
-  <link rel="stylesheet" href="css/settings.css">
+  <link rel="stylesheet" href="css/sheets.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -23,7 +23,10 @@
   <!-- Pantalla 1: Mis textos -->
   <section id="library" class="screen" hidden>
     <main class="library-content">
-      <h1>Mis textos</h1>
+      <div class="library-header">
+        <h1>Mis textos</h1>
+        <button id="openBackup" class="text-button">Copia</button>
+      </div>
       <ul id="docList"></ul>
       <div id="emptyLibrary" hidden>
         <p>Pega un texto o abre un PDF, Word o EPUB, y lo escucharás en voz alta.</p>
@@ -47,6 +50,9 @@
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" class="stroke"/></svg>
       </button>
       <input id="docTitle" aria-label="Título del texto" autocomplete="off" enterkeyhint="done">
+      <button id="openChapters" class="icon-button" aria-label="Capítulos" hidden>
+        <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" class="stroke"/></svg>
+      </button>
       <button id="editToggle" class="text-button">Editar</button>
     </header>
 
@@ -80,9 +86,33 @@
     </footer>
   </section>
 
+  <!-- Panel de copia de seguridad -->
+  <dialog id="backup" class="sheet" autofocus aria-labelledby="backupTitle">
+    <header class="sheet-header">
+      <h2 id="backupTitle">Copia de seguridad</h2>
+      <button id="closeBackup" class="text-button">Listo</button>
+    </header>
+    <p>Guarda todos tus textos y dónde te quedaste en un solo archivo.</p>
+    <div class="sheet-actions">
+      <button id="saveBackup" class="button primary">Guardar copia</button>
+      <button id="restoreBackup" class="button">Restaurar una copia</button>
+    </div>
+    <p class="hint">En el iPhone, elige «Guardar en Archivos» y después iCloud Drive. Al restaurar solo se añaden los textos que falten. Las voces no se incluyen.</p>
+    <input id="backupPicker" type="file" hidden accept=".json,application/json">
+  </dialog>
+
+  <!-- Panel de capítulos -->
+  <dialog id="chapters" class="sheet" autofocus aria-labelledby="chaptersTitle">
+    <header class="sheet-header">
+      <h2 id="chaptersTitle">Capítulos</h2>
+      <button id="closeChapters" class="text-button">Listo</button>
+    </header>
+    <ol id="chapterList"></ol>
+  </dialog>
+
   <!-- Panel de ajustes -->
-  <dialog id="settings" autofocus aria-labelledby="settingsTitle">
-    <header class="settings-header">
+  <dialog id="settings" class="sheet" autofocus aria-labelledby="settingsTitle">
+    <header class="sheet-header">
       <h2 id="settingsTitle">Ajustes</h2>
       <button id="closeSettings" class="text-button">Listo</button>
     </header>

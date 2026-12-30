@@ -70,9 +70,9 @@ export async function listDocs() {
   return docs.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function createDoc(title, text) {
+export function createDoc(title, text, chapters = []) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  return { id, title, text, updatedAt: Date.now() };
+  return { id, title, text, chapters, updatedAt: Date.now() };
 }
 
 /** Pide al navegador que no borre los textos para liberar espacio. */

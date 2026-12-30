@@ -1,0 +1,66 @@
+// Copia de seguridad: todos los textos y su progreso en un archivo.
+
+import { listDocs, prefs, putDoc, requestPersistence, savePrefs } from './storage.js';
+
+const APP = 'lector';
+const FORMAT = 1;
+
+/** Archivo con todos los textos, o null si no hay ninguno. */
+export async function createBackup() {
+  const docs = await listDocs();
+  if (!docs.length) return null;
+  const now = new Date();
+  const content = {
+    app: APP,
+    format: FORMAT,
+    createdAt: now.toISOString(),
+    docs: docs.map((doc) => ({ ...doc, position: prefs.positions[doc.id] ?? 0 })),
+  };
+  // Fecha local en formato AAAA-MM-DD.
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+  return new File([JSON.stringify(content)], `lector-copia-${date}.json`, { type: 'application/json' });
+}
+
+/**
+ * Añade los textos de la copia que falten. Los que ya están no se tocan.
+ * @returns {{ added: number, skipped: number }}
+ */
+export async function restoreBackup(file) {
+  const docs = parseBackup(await file.text());
+  const existing = new Set((await listDocs()).map((doc) => doc.id));
+  const missing = docs.filter(({ id }) => !existing.has(id));
+  for (const { position, ...doc } of missing) {
+    await putDoc(doc);
+    prefs.positions[doc.id] = position;
+  }
+  savePrefs();
+  requestPersistence();
+  return { added: missing.length, skipped: docs.length - missing.length };
+}
+
+/** Lee la copia y se queda solo con datos válidos. Falla si no es una copia. */
+export function parseBackup(json) {
+  const content = JSON.parse(json);
+  if (content?.app !== APP || content.format !== FORMAT || !Array.isArray(content.docs)) {
+    throw new Error('No es una copia de Lector');
+  }
+  return content.docs.filter(isValidDoc).map((doc) => ({
+    id: doc.id,
+    title: String(doc.title ?? ''),
+    text: doc.text,
+    chapters: Array.isArray(doc.chapters) ? doc.chapters.filter(isValidChapter) : [],
+    updatedAt: Number(doc.updatedAt) || 0,
+    position: Number(doc.position) || 0,
+  }));
+}
+
+const isValidDoc = (doc) =>
+  typeof doc?.id === 'string' &&
+  /^[a-z0-9]+$/.test(doc.id) &&
+  typeof doc.text === 'string' &&
+  doc.text.trim() !== '';
+
+const isValidChapter = (chapter) =>
+  typeof chapter?.title === 'string' && Number.isInteger(chapter.start) && Number.isInteger(chapter.level);

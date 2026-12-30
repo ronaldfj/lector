@@ -1,6 +1,6 @@
-/* Panel de ajustes: sube desde abajo, como en iOS. */
+/* Paneles que suben desde abajo, como en iOS: ajustes, capítulos y copia. */
 
-#settings {
+.sheet {
   width: 100%;
   max-width: 560px;
   max-height: 85dvh;
@@ -14,15 +14,15 @@
   color: var(--text);
 }
 
-#settings:focus { outline: 0; }
-#settings::backdrop { background: #0008; }
+.sheet:focus { outline: 0; }
+.sheet::backdrop { background: #0008; }
 
 @media (prefers-reduced-motion: no-preference) {
-  #settings[open] { animation: slide-up .25s ease-out; }
+  .sheet[open] { animation: slide-up .25s ease-out; }
   @keyframes slide-up { from { transform: translateY(100%); } }
 }
 
-.settings-header {
+.sheet-header {
   position: sticky;
   z-index: 1;
   top: 0;
@@ -33,8 +33,8 @@
   background: var(--background);
 }
 
-.settings-header h2 { margin: 0; font-size: 22px; }
-.settings-header button { margin-right: -10px; }
+.sheet-header h2 { margin: 0; font-size: 22px; }
+.sheet-header button { margin-right: -10px; }
 
 .setting { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
 
@@ -43,9 +43,9 @@
 .stepper output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 
 .setting small { display: block; color: var(--text-dim); font-size: 14px; }
-#settings a { color: inherit; }
+.sheet a { color: inherit; }
 
-#settings h3 { margin: 18px 0 4px; color: var(--text-dim); font-size: 15px; }
+.sheet h3 { margin: 18px 0 4px; color: var(--text-dim); font-size: 15px; }
 
 .voice { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 
@@ -57,3 +57,21 @@
 .voice-hide { padding: 0 0 0 12px; color: var(--text-dim); font-size: 15px; }
 
 .hint { margin: 8px 0 0; color: var(--text-dim); font-size: 14px; }
+
+/* --- Capítulos --- */
+
+#chapterList { margin: 0; padding: 0; list-style: none; }
+
+.chapter {
+  width: 100%;
+  padding: 12px 8px 12px calc(8px + var(--level) * 18px);
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  line-height: 1.3;
+}
+
+.chapter[aria-current] { background: var(--sentence); font-weight: 600; }
+
+/* --- Copia de seguridad --- */
+
+.sheet-actions { display: grid; gap: 10px; }

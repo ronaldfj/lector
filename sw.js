@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el dispositivo para usarla sin conexión.
 // "npm run build:sw" actualiza las dos constantes siguientes; no editarlas a mano.
-const VERSION = '900cb3d5f002';
+const VERSION = '5955c4234958';
 const FILES = [
   './',
   'index.html',
@@ -8,8 +8,14 @@ const FILES = [
   'css/base.css',
   'css/library.css',
   'css/reader.css',
-  'css/settings.css',
+  'css/sheets.css',
   'js/app.js',
+  'js/backup-view.js',
+  'js/backup.js',
+  'js/chapters-view.js',
+  'js/chapters.js',
+  'js/epub.js',
+  'js/html-text.js',
   'js/importers.js',
   'js/library-view.js',
   'js/natural-voices.js',

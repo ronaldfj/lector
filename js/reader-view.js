@@ -5,6 +5,7 @@ import { prefs, putDoc, savePrefs } from './storage.js';
 import {
   detectLanguage, formatRate, parseText, percentRead, sentenceAt, timeLeft, titleFrom,
 } from './text.js';
+import { shiftChapters } from './chapters.js';
 import { currentVoice } from './voices.js';
 import { keepScreenOn } from './wake-lock.js';
 import { Player } from './player.js';
@@ -53,6 +54,20 @@ export class ReaderView {
   /** Guarda ya los cambios que estuvieran esperando. */
   flush() {
     if (this.#saveTimer) this.#save();
+  }
+
+  get chapters() {
+    return this.#doc?.chapters ?? []; // los textos antiguos no tienen capítulos
+  }
+
+  /** Posición actual en el texto. */
+  get position() {
+    return this.#sentences[this.player.index]?.start ?? 0;
+  }
+
+  goToPosition(position) {
+    this.textView.follow();
+    this.player.goTo(sentenceAt(this.#sentences, position));
   }
 
   togglePlay() {
@@ -150,7 +165,7 @@ export class ReaderView {
   #toggleEditing() {
     if (this.#editing) {
       this.flush();
-      this.#renderText(this.#sentences[this.player.index]?.start ?? 0);
+      this.#renderText(this.position);
     }
     this.#setEditing(!this.#editing);
     this.textView.follow('instant');
@@ -162,10 +177,11 @@ export class ReaderView {
     $('text').hidden = editing;
     $('editor').hidden = !editing;
     $('playerBar').hidden = editing;
+    $('openChapters').hidden = editing || !this.chapters.length;
     $('editToggle').textContent = editing ? 'Listo' : 'Editar';
     if (!editing) return;
 
-    const cursor = this.#sentences[this.player.index]?.start ?? 0;
+    const cursor = this.position;
     $('editor').value = this.#doc.text;
     $('editor').focus();
     $('editor').setSelectionRange(cursor, cursor);
@@ -173,6 +189,7 @@ export class ReaderView {
 
   #changeText(text) {
     const hadAutomaticTitle = !this.#doc.title || this.#doc.title === titleFrom(this.#doc.text);
+    this.#doc.chapters = shiftChapters(this.chapters, this.#doc.text, text);
     this.#doc.text = text;
     if (hadAutomaticTitle) {
       this.#doc.title = text.trim() ? titleFrom(text) : '';

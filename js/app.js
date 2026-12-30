@@ -7,6 +7,8 @@ import { $, hideToast, showToast } from './ui.js';
 import { createDoc, getDoc, prefs, putDoc, requestPersistence, savePrefs } from './storage.js';
 import { normalizeText, titleFrom } from './text.js';
 import { ImportError, importFile } from './importers.js';
+import { setupBackup } from './backup-view.js';
+import { setupChapters } from './chapters-view.js';
 import { renderLibrary } from './library-view.js';
 import { ReaderView } from './reader-view.js';
 import { SettingsView } from './settings-view.js';
@@ -20,6 +22,8 @@ Para escuchar algo tuyo, vuelve a Mis textos y pega un texto o abre un PDF, un W
 
 const reader = new ReaderView();
 const settings = new SettingsView(reader);
+setupChapters(reader);
+setupBackup(() => renderLibrary(openDoc));
 
 // --- Navegación ---
 
@@ -32,7 +36,7 @@ const openLibrary = () => (location.hash = '');
 async function showScreen() {
   const current = ++navigation;
   reader.close();
-  $('settings').close();
+  document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
 
   const id = location.hash.slice(1);
   const isNew = Boolean(id) && newDoc?.id === id;
@@ -50,8 +54,8 @@ async function showScreen() {
 
 // --- Añadir textos ---
 
-async function addDoc(title, text) {
-  const doc = createDoc(title, text);
+async function addDoc(title, text, chapters) {
+  const doc = createDoc(title, text, chapters);
   try {
     await putDoc(doc);
   } catch {
@@ -86,9 +90,9 @@ async function openFile(file) {
   if (!file) return;
   showToast(`Abriendo ${file.name}…`, { duration: 0 });
   try {
-    const { title, text } = await importFile(file, (message) => showToast(message, { duration: 0 }));
+    const { title, text, chapters } = await importFile(file, (message) => showToast(message, { duration: 0 }));
     hideToast();
-    await addDoc(title, text);
+    await addDoc(title, text, chapters);
   } catch (error) {
     if (!(error instanceof ImportError)) console.error(error);
     showToast(error instanceof ImportError ? error.message : 'No se pudo abrir el archivo.');
@@ -130,7 +134,7 @@ navigator.mediaSession?.setActionHandler('pause', () => reader.player.pause());
 
 // Uso en ordenador: teclado y arrastrar archivos.
 addEventListener('keydown', (event) => {
-  const isBusy = $('reader').hidden || $('playerBar').hidden || $('settings').open;
+  const isBusy = $('reader').hidden || $('playerBar').hidden || document.querySelector('dialog[open]');
   if (isBusy || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target.closest('input, textarea, button')) return;
   const actions = {
