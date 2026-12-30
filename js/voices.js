@@ -36,6 +36,8 @@ export function voiceGroups(lang) {
     .filter((group) => group.voices.length);
 }
 
+export const countVoices = () => allVoices().length;
+
 /** Voz elegida para ese idioma o, si no hay, la mejor disponible. */
 export function currentVoice(lang) {
   const chosen = allVoices().find((voice) => voice.voiceURI === prefs.voiceByLang[lang]);

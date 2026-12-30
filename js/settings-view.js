@@ -4,7 +4,7 @@ import { $, el } from './ui.js';
 import { prefs, savePrefs } from './storage.js';
 import { formatRate } from './text.js';
 import {
-  chooseVoice, currentVoice, describeVoice, hideVoice, restoreVoices, voiceGroups,
+  chooseVoice, countVoices, currentVoice, describeVoice, hideVoice, restoreVoices, voiceGroups,
 } from './voices.js';
 
 const RATE = { min: 0.5, max: 2.5, step: 0.1 };
@@ -55,7 +55,10 @@ export class SettingsView {
     const sections = groups.map(({ label, voices }) =>
       el('section', {}, el('h3', {}, label), ...voices.map((voice) => this.#createVoiceRow(voice, selected))),
     );
-    $('voiceList').replaceChildren(...(sections.length ? sections : ['No hay voces disponibles.']));
+    $('voiceList').replaceChildren(...(sections.length ? sections : ['Se usará la voz del sistema.']));
+
+    const voiceName = selected?.name ?? 'la del sistema';
+    $('diagnosis').textContent = `Diagnóstico: ${countVoices()} voces · ${voiceName} · ${this.reader.player.status}`;
 
     const hidden = prefs.hiddenVoices.length;
     $('restoreVoices').hidden = hidden === 0;

@@ -23,6 +23,7 @@ export class ReaderView {
     this.textView = new TextView((index) => this.#playFrom(index));
     this.player = new Player({
       getVoice: () => currentVoice(this.lang),
+      getLang: () => this.lang,
       getRate: () => prefs.rate,
       onSentence: () => this.#showSentence(),
       onWord: (start, length) => this.textView.highlightWord(start, length),
