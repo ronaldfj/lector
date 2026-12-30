@@ -13,19 +13,20 @@ import { renderLibrary } from './library-view.js';
 import { ReaderView } from './reader-view.js';
 import { SettingsView } from './settings-view.js';
 import { setupSleepTimer } from './sleep-view.js';
+import { applyTheme } from './themes.js';
 import { keepScreenOn } from './wake-lock.js';
 
-const SAMPLE_TEXT = `Este es un texto de ejemplo. Toca el botón amarillo y empezaré a leerlo.
+const SAMPLE_TEXT = `Este es un texto de ejemplo. Toca el botón grande y empezaré a leerlo.
 
 Mientras leo, la frase actual se resalta y la página avanza sola. Si quieres saltar a otra parte, toca cualquier frase y sigo desde ese punto.
 
 Para escuchar algo tuyo, vuelve a Mis textos y pega un texto o abre un PDF, un Word o un EPUB. Siempre recordaré dónde te quedaste.`;
 
 const reader = new ReaderView({ onSentence: () => sleepTimer.check() });
-const sleepTimer = setupSleepTimer(stopReading);
+const sleepTimer = setupSleepTimer(reader, stopReading);
 const settings = new SettingsView(reader);
 setupChapters(reader);
-setupBackup(() => renderLibrary(openDoc));
+setupBackup(() => showLibrary());
 
 /** Detiene la lectura y dice si estaba sonando. */
 function stopReading() {
@@ -41,25 +42,44 @@ let navigation = 0;
 
 const openDoc = (id) => (location.hash = id);
 const openLibrary = () => (location.hash = '');
+const showLibrary = () => renderLibrary({ onOpen: openDoc, onPlay: openAndPlay });
 
 async function showScreen() {
   const current = ++navigation;
-  reader.close();
-  sleepTimer.cancel();
-  document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
-
+  leaveScreen();
   const id = location.hash.slice(1);
   const isNew = Boolean(id) && newDoc?.id === id;
   const doc = isNew ? newDoc : id && (await getDoc(id).catch(() => null));
   if (current !== navigation) return; // se cambió de pantalla mientras cargaba
   newDoc = null;
 
+  revealScreen(doc);
+  if (doc) reader.open(doc, { editing: isNew });
+  else await showLibrary();
+}
+
+function leaveScreen() {
+  reader.close();
+  sleepTimer.cancel();
+  document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
+}
+
+function revealScreen(doc) {
   prefs.lastDocId = doc ? doc.id : null;
+  if (doc) prefs.recentDocId = doc.id;
   savePrefs();
   $('library').hidden = Boolean(doc);
   $('reader').hidden = !doc;
-  if (doc) reader.open(doc, { editing: isNew });
-  else await renderLibrary(openDoc);
+}
+
+/** Abre y reproduce sin esperas: iOS solo deja sonar dentro del propio toque. */
+function openAndPlay(doc) {
+  navigation++; // cancela cualquier cambio de pantalla a medias
+  leaveScreen();
+  history.pushState(null, '', `#${doc.id}`);
+  revealScreen(doc);
+  reader.open(doc);
+  reader.togglePlay();
 }
 
 // --- Añadir textos ---
@@ -164,6 +184,7 @@ addEventListener('drop', (event) => {
 
 // --- Inicio ---
 
+applyTheme();
 reader.applySettings();
 $('installHint').hidden = navigator.standalone !== false; // solo existe en Safari de iOS
 window.speechSynthesis?.getVoices(); // inicia la carga de voces

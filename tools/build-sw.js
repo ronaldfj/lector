@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const FOLDERS = ['css', 'js', 'icons', 'vendor'];
+const FOLDERS = ['css', 'js', 'fonts', 'icons', 'vendor'];
 
 const { version: appVersion } = JSON.parse(readFileSync(`${root}package.json`, 'utf8'));
 const versionFile = `${root}js/version.js`;

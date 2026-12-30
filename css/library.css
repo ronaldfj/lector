@@ -1,52 +1,80 @@
 /* Pantalla "Mis textos". */
 
-.library-content { padding: calc(var(--safe-top) + 20px) 20px 24px; }
+.library-content { padding: calc(var(--safe-top) + 12px) 14px 24px; }
 
 .library-content > * { max-width: 640px; margin-inline: auto; }
 
-.library-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.library-header button { margin-right: -10px; }
+.library-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-left: 8px; }
 
-.library-content h1 { margin: 0; font-size: 32px; line-height: 1.2; }
+.library-content h1 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
 
 #docList { margin-block: 0; padding: 0; list-style: none; }
 
-#docList li {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-}
+#docList li { display: flex; align-items: center; padding: 4px 0 4px 8px; }
 
-.doc-open { flex: 1; min-width: 0; padding: 14px 0; text-align: start; }
+.doc-open { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 0; text-align: start; }
+.doc-open .wave { height: 20px; }
 
 .doc-title {
   display: -webkit-box;
   overflow: hidden;
-  font-weight: 600;
-  line-height: 1.3;
+  padding-bottom: .1em; /* si no, se cortan la g y la p */
+  font: 500 20px/1.25 var(--serif);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.doc-status { display: block; margin-top: 2px; color: var(--text-dim); font-size: 15px; }
+.doc-status { color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 
-.doc-delete { margin-right: -10px; color: var(--text-dim); }
-.doc-delete svg { width: 22px; height: 22px; }
+.doc-delete { color: var(--text-dim); }
+.doc-delete svg { width: 21px; height: 21px; }
 
-#emptyLibrary { padding: 12vh 0; text-align: center; color: var(--text-dim); }
+/* --- El último que se abrió --- */
+
+#docList .featured {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 8px;
+  padding: 10px 20px 20px;
+  border-radius: 30px;
+}
+
+.featured .doc-open { gap: 6px; padding: 12px 0 18px; }
+.featured .doc-open .wave { order: 1; gap: 3px; height: 58px; margin-top: 12px; }
+.featured .doc-title { padding-right: 34px; font-size: 32px; line-height: 1.12; letter-spacing: -.015em; -webkit-line-clamp: 3; }
+.featured .doc-status { color: var(--on-block-dim); font-size: 15px; }
+.featured .doc-delete { position: absolute; top: 10px; right: 8px; color: var(--on-block-dim); }
+
+.doc-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.doc-play svg { width: 22px; height: 22px; }
+
+#emptyLibrary { padding: 12vh 20px 0; text-align: center; }
+#emptyLibrary p { margin: 0 0 24px; font: 500 25px/1.35 var(--serif); text-wrap: balance; }
 
 #installHint { margin-top: 24px; color: var(--text-dim); font-size: 15px; text-align: center; }
 
 .add-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  display: flex;
+  gap: 8px;
   width: 100%;
-  max-width: 680px;
+  max-width: 668px;
   margin: 0 auto;
-  padding: 12px 20px max(14px, var(--safe-bottom));
-  border-top: 1px solid var(--line);
+  padding: 10px 14px max(14px, var(--safe-bottom));
 }
 
-.add-bar .primary { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
+.add-bar .button { min-height: 58px; padding: 0 14px; white-space: nowrap; }
+.add-bar .primary { flex: 1; }

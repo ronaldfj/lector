@@ -15,6 +15,9 @@ const DEFAULT_PREFS = {
   googleUsage: { month: '', characters: 0 }, // gastados este mes
   naturalVoices: [], // id de los modelos de voz descargados
   lastDocId: null, // texto que se reabre al iniciar
+  recentDocId: null, // último texto abierto: el destacado en la biblioteca
+  palette: 'salvia', // colores: ver themes.js
+  mode: 'auto', // 'auto', 'light' o 'dark'
 };
 
 /** Lee solo las preferencias conocidas: descarta las de versiones anteriores. */

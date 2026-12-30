@@ -1,2 +1,2 @@
 // Generado por tools/build-sw.js a partir de package.json.
-export const VERSION = '1.9.0';
+export const VERSION = '2.0.0';

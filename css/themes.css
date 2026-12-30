@@ -1,0 +1,81 @@
+/* Paletas de color. Cada una define su versión clara y oscura con light-dark();
+   el modo lo decide `color-scheme` (ver js/themes.js).
+   Se pueden aplicar a cualquier elemento: así se pintan las muestras de Ajustes.
+   Para añadir otra: un bloque aquí y una línea en PALETTES, en js/themes.js. */
+
+:root { color-scheme: light dark; }
+:root[data-mode='light'] { color-scheme: light; }
+:root[data-mode='dark'] { color-scheme: dark; }
+
+:root, [data-palette='salvia'] {
+  --background: light-dark(#dfe7df, #0d1713);
+  --text: light-dark(#10231c, #eaf1ea);
+  --text-dim: light-dark(#4c6055, #93a89c);
+  --surface: light-dark(#cfdacf, #1a2a22);
+  --line: light-dark(#c3d0c4, #24382e);
+  --rest: light-dark(#a3b4a8, #395044); /* barras de la onda por leer */
+  --sentence: light-dark(#f8fbf7, #24382e);
+  --word: light-dark(#ffc2b0, #7a3420);
+  --accent: light-dark(#ff5a36, #ff6b47);
+  --on-accent: #10231c;
+  --block: light-dark(#10231c, #1a2a22); /* bloques destacados, siempre oscuros */
+  --on-block: #eaf1ea;
+  --on-block-dim: #a3b8ab;
+  --block-rest: #3f574b;
+}
+
+/* Los colores de la app Fénix: estilo Constelación. */
+[data-palette='fenix'] {
+  --background: light-dark(#f6f0e4, #0b0a10);
+  --text: light-dark(#1d1a22, #f2eadb);
+  --text-dim: light-dark(#665d4f, #a69d8f);
+  --surface: light-dark(#ebe1cf, #1b1824);
+  --line: light-dark(#e0d3bc, #3a3226);
+  --rest: light-dark(#c2b399, #4a4438);
+  --sentence: light-dark(#f4dfac, #362c17);
+  --word: light-dark(#e3b96b, #6b5a36);
+  --accent: #ff7a4d;
+  --on-accent: #0b0a10;
+  --block: #2e100a;
+  --on-block: #fff3e0;
+  --on-block-dim: #e3d3bf;
+  --block-rest: #6e3d2c;
+}
+
+/* Los colores de la app Fénix: estilo Brasa. */
+[data-palette='brasa'] {
+  --background: light-dark(#fbf4ec, #140c09);
+  --text: light-dark(#2a1710, #fbefe4);
+  --text-dim: light-dark(#765545, #c9b19f);
+  --surface: light-dark(#f7e3d2, #2a1c15);
+  --line: light-dark(#f0dccb, #3a2a22);
+  --rest: light-dark(#d9bfab, #6a4c3c);
+  --sentence: light-dark(#ffddc2, #3d2214);
+  --word: light-dark(#ffb547, #7a4220);
+  --accent: light-dark(#f07a3e, #ffb547);
+  --on-accent: #1a0e08;
+  --block: light-dark(#8a300e, #3a1a0e);
+  --on-block: #fff3e0;
+  --on-block-dim: #f3d9c2;
+  --block-rest: light-dark(#b8674a, #6a4c3c);
+}
+
+[data-palette='marea'] {
+  --background: light-dark(#dde6f0, #0b1220);
+  --text: light-dark(#0f1b33, #e8eef8);
+  --text-dim: light-dark(#4a5a78, #93a3bf);
+  --surface: light-dark(#cbd8e8, #18233a);
+  --line: light-dark(#bccbde, #24324d);
+  --rest: light-dark(#9db0cb, #3a4a69);
+  --sentence: light-dark(#f7faff, #22314f);
+  --word: light-dark(#ffc0cc, #6e3347);
+  --accent: light-dark(#ff5c7a, #ff6f8a);
+  --on-accent: #0f1b33;
+  --block: light-dark(#0f1b33, #18233a);
+  --on-block: #eaf0fa;
+  --on-block-dim: #a5b4cf;
+  --block-rest: #44557a;
+}
+
+/* En el bloque naranja de Brasa, el acento es el ámbar: se distingue mejor. */
+[data-palette='brasa'] :is(.featured, .sleep-preview) { --accent: #ffb547; }

@@ -5,13 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lector</title>
   <meta name="description" content="Escucha en voz alta tus textos, PDF, Word y EPUB.">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e1719" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#dfe7df">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lector">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <script>
+    // Aplica el tema guardado antes de pintar. El resto está en js/themes.js.
+    try {
+      const { palette, mode } = JSON.parse(localStorage.getItem('lector')) ?? {};
+      Object.assign(document.documentElement.dataset, { palette: palette ?? 'salvia', mode: mode ?? 'auto' });
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/library.css">
   <link rel="stylesheet" href="css/reader.css">
@@ -53,7 +60,10 @@
       <button id="openChapters" class="icon-button" aria-label="Capítulos" hidden>
         <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" class="stroke"/></svg>
       </button>
-      <button id="editToggle" class="text-button">Editar</button>
+      <button id="editToggle" class="text-button" aria-label="Editar">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" class="stroke"/></svg>
+        <span>Listo</span>
+      </button>
     </header>
 
     <main id="readerContent">
@@ -63,7 +73,11 @@
 
     <footer id="playerBar">
       <button id="followAgain" class="button" hidden>Volver a la lectura</button>
-      <input id="seek" type="range" min="0" value="0" aria-label="Posición en el texto">
+      <div id="seekArea">
+        <div id="seekWave" class="wave"></div>
+        <!-- Invisible: para VoiceOver y teclado. Con el dedo se usa la onda. -->
+        <input id="seek" type="range" min="0" max="100" value="0" aria-label="Posición en el texto">
+      </div>
       <div class="progress-labels">
         <span id="percent"></span>
         <button id="openSleep" class="sleep-button">
@@ -123,8 +137,13 @@
       <h2 id="sleepTitle">Detener la lectura en</h2>
       <button id="closeSleep" class="text-button">Listo</button>
     </header>
+    <div class="sleep-preview">
+      <p id="sleepTime"></p>
+      <p id="sleepReach"></p>
+      <div id="sleepWave" class="wave"></div>
+    </div>
     <div id="sleepOptions"></div>
-    <button id="cancelSleep" class="sheet-option" hidden>Quitar temporizador</button>
+    <button id="cancelSleep" class="text-button" hidden>Quitar temporizador</button>
   </dialog>
 
   <!-- Panel de ajustes -->
@@ -149,6 +168,10 @@
         <button id="largerText" aria-label="Letra más grande">A+</button>
       </div>
     </div>
+    <h3 id="paletteTitle">Tema</h3>
+    <div id="palettes" role="group" aria-labelledby="paletteTitle"></div>
+    <div id="modes" role="group" aria-label="Claro u oscuro"></div>
+
     <h3>Voces naturales</h3>
     <p class="hint">Gratis y sin conexión. Suenan aunque el iPhone esté en silencio. Descárgalas con wifi. Las dos Sharvard se descargan y se borran juntas. Cada idioma recuerda su voz.</p>
     <div id="naturalVoices"></div>
@@ -171,6 +194,7 @@
       <span>Gratis este mes<small id="googleUsage"></small></span>
       <button id="googleDisconnect" class="text-button">Desconectar</button>
     </div>
+    <div id="googleMeter" aria-hidden="true" hidden></div>
     <div id="googleVoices"></div>
     <div id="voiceList"></div>
     <button id="restoreVoices" class="text-button" hidden></button>

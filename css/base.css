@@ -1,34 +1,23 @@
-/* Colores, tipografía y piezas comunes a todas las pantallas. */
+/* Tipografía y piezas comunes a todas las pantallas. Los colores: themes.css. */
 
-:root {
-  color-scheme: light dark;
-  --background: #fff;
-  --text: #15201f;
-  --text-dim: #566361;
-  --line: #dbe1e0;
-  --surface: #eef3f2;
-  --sentence: #ffe45c;
-  --word: #ffb800;
-  --bar: #0f3d46;
-  --on-bar: #fff;
-  --on-bar-dim: #b4d0d4;
-  --accent: #ffe45c;
-  --on-accent: #12292e;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --serif: ui-serif, 'New York', Georgia, serif;
+@font-face {
+  font-family: 'Literata';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../fonts/literata.woff2') format('woff2');
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0e1719;
-    --text: #e9efee;
-    --text-dim: #9fb0ae;
-    --line: #2a393b;
-    --surface: #1b282b;
-    --sentence: #5c5210;
-    --word: #a88a00;
-  }
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../fonts/schibsted-grotesk.woff2') format('woff2');
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --serif: 'Literata', ui-serif, Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -41,7 +30,7 @@ body {
   overflow: hidden;
   background: var(--background);
   color: var(--text);
-  font: 17px/1.5 -apple-system, system-ui, sans-serif;
+  font: 17px/1.4 'Schibsted Grotesk', -apple-system, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -72,23 +61,23 @@ button {
   user-select: none;
 }
 
-button:active { opacity: .6; }
+button:active { transform: scale(.97); }
 button:disabled { opacity: .35; }
-:focus-visible { outline: 3px solid #2a93a5; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 svg { display: block; width: 26px; height: 26px; fill: currentColor; }
 svg .stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .button {
-  min-height: 50px;
+  min-height: 54px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: 20px;
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
 }
 
-.button.primary { background: var(--accent); color: var(--on-accent); }
+.button.primary { background: var(--text); color: var(--background); font-weight: 700; }
 .text-button { padding: 0 10px; font-weight: 600; }
 
 .icon-button {
@@ -102,7 +91,7 @@ svg .stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-lineca
 #toast {
   position: fixed;
   z-index: 5;
-  bottom: calc(var(--safe-bottom) + 176px); /* encima de los botones del pie */
+  bottom: calc(var(--safe-bottom) + 256px); /* encima del reproductor */
   left: 16px;
   right: 16px;
   display: flex;
@@ -112,15 +101,31 @@ svg .stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-lineca
   max-width: 480px;
   margin: 0 auto;
   padding: 6px 16px;
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--text);
   color: var(--background);
   font-weight: 500;
   box-shadow: 0 6px 24px #0004;
 }
 
+dialog #toast { bottom: calc(var(--safe-bottom) + 16px); }
+body:has(#library:not([hidden])) > #toast { bottom: calc(var(--safe-bottom) + 96px); }
+
 /* Al escribir, el teclado tapa la parte de abajo: el aviso pasa arriba. */
 body:has(#reader:not([hidden]) #editor:not([hidden])) #toast { top: calc(var(--safe-top) + 64px); bottom: auto; }
 
 #toast span { padding: 6px 0; overflow-wrap: anywhere; }
 #toast button { flex: none; font-weight: 700; text-decoration: underline; }
+
+/* La onda: una barra por frase. Dentro de un bloque oscuro cambia de colores. */
+.wave { display: flex; align-items: flex-end; gap: 2px; width: 100%; }
+.wave i { flex: 1; min-width: 0; border-radius: 2px; background: var(--wave-rest, var(--rest)); }
+.wave .done { background: var(--wave-done, var(--text)); }
+.wave .now { height: 100% !important; background: var(--accent); }
+
+.featured, .sleep-preview, .chapter[aria-current] {
+  --wave-rest: var(--block-rest);
+  --wave-done: var(--on-block);
+  background: var(--block);
+  color: var(--on-block);
+}

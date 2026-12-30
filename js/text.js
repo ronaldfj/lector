@@ -89,6 +89,9 @@ export function percentRead(position, length) {
   return length ? Math.min(100, Math.round((100 * position) / length)) : 0;
 }
 
+/** Caracteres que se leen en esos minutos. */
+export const charactersIn = (minutes, rate) => minutes * 60 * CHARS_PER_SECOND * rate;
+
 export function timeLeft(characters, rate) {
   const minutes = characters / (CHARS_PER_SECOND * rate) / 60;
   if (minutes < 1) return 'menos de 1 min';

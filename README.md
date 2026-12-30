@@ -50,9 +50,12 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 | `js/importers.js` | De archivo a texto |
 | `js/text.js` | Idioma, frases y formatos (funciones puras) |
 | `js/storage.js` | Preferencias, posiciones y textos guardados |
+| `js/outline.js`, `js/wave.js` | La onda: silueta del texto y su dibujo |
+| `js/themes.js`, `css/themes.css` | Paletas de color y modo claro u oscuro |
 | `js/wake-lock.js` | Mantener la pantalla encendida |
 | `js/ui.js` | Utilidades de interfaz |
 | `vendor/` | pdf.js 3.11.174, JSZip 3.10.1 y Mammoth 1.13.1 |
+| `fonts/` | [Literata](https://github.com/googlefonts/literata) y [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), con licencia [OFL 1.1](https://openfontlicense.org) |
 | `original/` | Versión inicial en un solo archivo |
 
 ## Voces naturales

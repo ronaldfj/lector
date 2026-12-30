@@ -3,6 +3,7 @@
 import { $, bindSheet, el, showToast } from './ui.js';
 import { prefs, requestPersistence, savePrefs } from './storage.js';
 import { formatRate } from './text.js';
+import { applyTheme, MODES, PALETTES } from './themes.js';
 import { connectGoogle, disconnectGoogle, isGoogleConnected, MONTHLY_LIMIT, monthlyUsage } from './google-voices.js';
 import { installUpdate, VERSION } from './updates.js';
 import {
@@ -58,9 +59,34 @@ export class SettingsView {
     $('fontSizeValue').textContent = prefs.fontSize;
     $('smallerText').disabled = prefs.fontSize <= FONT.min;
     $('largerText').disabled = prefs.fontSize >= FONT.max;
+    this.#renderThemes();
     this.#renderNaturalVoices();
     this.#renderGoogleVoices();
     this.#renderVoices();
+  }
+
+  #renderThemes() {
+    $('palettes').replaceChildren(
+      ...PALETTES.map(({ id, name }) => {
+        const sample = el('span', { className: 'palette-sample', innerHTML: '<i></i><i></i><i></i><i></i><i></i>' });
+        sample.dataset.palette = id;
+        return this.#createThemeButton('palette', id, sample, name);
+      }),
+    );
+    $('modes').replaceChildren(...MODES.map(({ id, name }) => this.#createThemeButton('mode', id, name)));
+  }
+
+  /** @param setting preferencia que cambia: 'palette' o 'mode' */
+  #createThemeButton(setting, id, ...content) {
+    const onclick = () => {
+      prefs[setting] = id;
+      savePrefs();
+      applyTheme();
+      this.#renderThemes();
+    };
+    const button = el('button', { onclick }, ...content);
+    button.setAttribute('aria-pressed', prefs[setting] === id);
+    return button;
   }
 
   #renderNaturalVoices() {
@@ -75,6 +101,8 @@ export class SettingsView {
     const connected = isGoogleConnected();
     $('googleSetup').hidden = connected;
     $('googleAccount').hidden = !connected;
+    $('googleMeter').hidden = !connected;
+    $('googleMeter').style.setProperty('--used', `${(100 * monthlyUsage()) / MONTHLY_LIMIT}%`);
     const [used, limit] = [monthlyUsage(), MONTHLY_LIMIT].map((number) => number.toLocaleString('es'));
     $('googleUsage').textContent = `${used} de ${limit} caracteres`;
     $('googleVoices').replaceChildren(...googleVoiceGroups().map((group) => this.#createGoogleGroup(group)));
