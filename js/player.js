@@ -1,13 +1,10 @@
 // Motor de lectura en voz alta. No toca la página: avisa con callbacks.
 
+import { startSilentTrack, stopSilentTrack } from './silent-mode.js';
+
 const RESTART_DELAY = 80; // Safari ignora speak() justo después de cancel().
 const START_TIMEOUT = 3500;
 const SYSTEM_LANG = { es: 'es-ES', en: 'en-US' }; // para hablar sin elegir voz
-
-/** Pide a iOS tratar la lectura como música, que suena aun con el modo silencio. */
-function allowSoundInSilentMode() {
-  if (navigator.audioSession) navigator.audioSession.type = 'playback';
-}
 
 export class Player {
   playing = false;
@@ -48,7 +45,7 @@ export class Player {
       this.#fail('Este navegador no puede leer en voz alta.');
       return;
     }
-    allowSoundInSilentMode();
+    startSilentTrack();
     this.#setPlaying(true);
     const session = this.#session;
     this.#afterStop(wasBusy, () => this.#speak(session));
@@ -57,6 +54,7 @@ export class Player {
   /** Conserva la palabra actual, así que play() sigue desde el mismo punto. */
   pause() {
     this.#stopSpeech();
+    stopSilentTrack();
     this.#setPlaying(false);
   }
 
@@ -86,12 +84,15 @@ export class Player {
 
   /** Muestra breve de una voz. */
   preview(voice, text) {
-    allowSoundInSilentMode();
+    startSilentTrack();
     this.#useSystemVoice = false;
     const wasBusy = this.#stopSpeech();
     this.#setPlaying(false);
     const session = this.#session;
     const utterance = this.#createUtterance(text, voice);
+    utterance.onend = utterance.onerror = () => {
+      if (session === this.#session) stopSilentTrack();
+    };
     this.#afterStop(wasBusy, () => session === this.#session && this.#synth.speak(utterance));
   }
 

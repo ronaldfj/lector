@@ -124,6 +124,10 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
   if ($('settings').open) settings.render();
 });
 
+// Controles del sistema: pantalla bloqueada, auriculares y Centro de control.
+navigator.mediaSession?.setActionHandler('play', () => reader.player.play());
+navigator.mediaSession?.setActionHandler('pause', () => reader.player.pause());
+
 // Uso en ordenador: teclado y arrastrar archivos.
 addEventListener('keydown', (event) => {
   const isBusy = $('reader').hidden || $('playerBar').hidden || $('settings').open;

@@ -33,6 +33,7 @@ npm run build:sw   # obligatorio antes de publicar cualquier cambio
 | `js/text-view.js` | Pintar, resaltar y seguir el texto |
 | `js/settings-view.js` | Panel de ajustes |
 | `js/player.js` | Motor de voz, sin acceso a la página |
+| `js/silent-mode.js` | Que la voz suene con el iPhone en silencio |
 | `js/voices.js` | Qué voces se ofrecen y cuál se usa |
 | `js/importers.js` | De archivo a texto |
 | `js/text.js` | Idioma, frases y formatos (funciones puras) |
