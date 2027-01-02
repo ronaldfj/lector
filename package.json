@@ -6,6 +6,10 @@
   "scripts": {
     "start": "python3 -m http.server 8080",
     "build:sw": "node tools/build-sw.js",
-    "test": "node --test tests/*.test.js && node tools/build-sw.js --check"
+    "test": "node --test tests/*.test.js && node tools/build-sw.js --check",
+    "test:browser": "node --test tests/browser/*.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
   }
 }
