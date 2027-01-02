@@ -48,12 +48,3 @@ function scaleHeights(bars) {
 export function barAt(bars, position) {
   return Math.max(0, bars.findLastIndex(({ start }) => start <= position));
 }
-
-/** De un punto de la onda (0 = principio, 1 = final) a una posición del texto. */
-export function positionAt(bars, point, length) {
-  if (!bars.length) return 0;
-  const place = Math.min(Math.max(point, 0), 1) * bars.length;
-  const bar = Math.min(Math.floor(place), bars.length - 1);
-  const end = bars[bar + 1]?.start ?? length;
-  return Math.min(length - 1, Math.floor(bars[bar].start + (place - bar) * (end - bars[bar].start)));
-}
