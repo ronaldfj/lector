@@ -148,22 +148,28 @@ test('si la librería no se descarga, avisa y permite reintentar', async () => {
   assert.equal((await importZip('a.docx', files)).text, 'Hola.');
 });
 
-// --- Errores conocidos: fallan hoy y no detienen el flujo. Al corregirlos, quita `todo`. ---
+// --- Archivos imperfectos ---
 
-test('EPUB: lee las páginas con <title/> vacío', { todo: 'se pierde toda la página' }, async () => {
-  const result = await importZip('a.epub', epubFiles({ 'a.html': '<p>Hola.</p>' }, { head: '<title/>' }));
+test('EPUB: lee las páginas con etiquetas vacías como <title/>', async () => {
+  const head = '<title/><script src="a.js"/><style type="text/css" />';
+  const files = epubFiles({ 'a.html': '<p>Hola.</p>' }, { head, nav: '<ol><li><a href="a.html">Uno</a></li></ol>' });
+  files['OEBPS/nav.xhtml'] = files['OEBPS/nav.xhtml'].replace('<title>Libro</title>', '<title/>');
+  const result = await importZip('a.epub', files);
   assert.equal(result.text, 'Hola.');
+  assert.deepEqual(outline(result), [[0, 'Uno', 'Hola.']]);
 });
 
-test('EPUB: admite un índice hecho con <ul>', { todo: 'la marca del capítulo queda en el texto' }, async () => {
-  const result = await importZip('a.epub', epubFiles({ 'a.html': '<p>Hola.</p>' }, {
-    nav: '<ul><li><a href="a.html">Uno</a></li></ul>',
+test('EPUB: admite un índice hecho con <ul>', async () => {
+  const result = await importZip('a.epub', epubFiles({ 'a.html': '<p>Hola.</p><p id="b">Más.</p>' }, {
+    nav: '<ul><li><a href="a.html">Uno</a><ul><li><a href="a.html#b">Dos</a></li></ul></li></ul>',
   }));
-  assert.equal(result.text, 'Hola.');
+  assert.equal(result.text, 'Hola.\nMás.');
+  assert.deepEqual(outline(result), [[0, 'Uno', 'Hola.'], [1, 'Dos', 'Más.']]);
 });
 
-test('TXT: lee archivos antiguos de Windows', { todo: 'los acentos salen como �' }, async () => {
+test('TXT y HTML: lee archivos antiguos de Windows', async () => {
   assert.equal((await importBytes('a.txt', Buffer.from('Año', 'latin1'))).text, 'Año');
+  assert.equal((await importBytes('a.html', Buffer.from('<p>Año</p>', 'latin1'))).text, 'Año');
 });
 
 // --- De principio a fin ---

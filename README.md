@@ -28,7 +28,7 @@ npx playwright-core install chromium   # solo la primera vez
 npm run test:browser                   # con BROWSER=webkit usa el motor de Safari
 ```
 
-GitHub Actions corre todas las pruebas en cada push y pull request (`.github/workflows/tests.yml`). Las marcadas con `todo` son errores conocidos: fallan sin detener el flujo.
+GitHub Actions corre todas las pruebas en cada push y pull request (`.github/workflows/tests.yml`).
 
 `build:sw` cambia la versión de `sw.js`. Sin ese paso, los dispositivos instalados seguirían con la copia antigua. La versión nueva aparece la segunda vez que se abre la app.
 
