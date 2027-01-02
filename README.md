@@ -60,7 +60,8 @@ GitHub Actions corre todas las pruebas en cada push y pull request (`.github/wor
 | `js/importers.js` | De archivo a texto |
 | `js/text.js` | Idioma, frases y formatos (funciones puras) |
 | `js/storage.js` | Preferencias, posiciones y textos guardados |
-| `js/outline.js`, `js/wave.js` | La onda: silueta del texto y su dibujo |
+| `js/flow-wave.js` | Las ondas del reproductor, que muestran el avance |
+| `js/outline.js`, `js/wave.js` | La silueta del texto en barras: biblioteca, capítulos y temporizador |
 | `js/themes.js`, `css/themes.css` | Paletas de color y modo claro u oscuro |
 | `js/wake-lock.js` | Mantener la pantalla encendida |
 | `js/ui.js` | Utilidades de interfaz |

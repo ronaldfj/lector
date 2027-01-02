@@ -10,11 +10,9 @@ import { currentVoice } from './voices.js';
 import { keepScreenOn } from './wake-lock.js';
 import { Player } from './player.js';
 import { TextView } from './text-view.js';
-import { positionAt } from './outline.js';
-import { Wave } from './wave.js';
+import { FlowWave } from './flow-wave.js';
 
 const SAVE_DELAY = 500;
-const MAX_BARS = 56; // las que caben en la onda sin que se junten
 
 export class ReaderView {
   lang = 'es';
@@ -26,7 +24,7 @@ export class ReaderView {
   /** @param onSentence () => se pasó a otra frase */
   constructor({ onSentence }) {
     this.onSentence = onSentence;
-    this.wave = new Wave($('seekWave'));
+    this.wave = new FlowWave($('seekWave'));
     this.textView = new TextView((index) => this.#playFrom(index));
     this.player = new Player({
       getVoice: (excludedEngines) => currentVoice(this.lang, excludedEngines),
@@ -108,28 +106,28 @@ export class ReaderView {
   }
 
   /**
-   * Arrastrar el dedo por la onda. No se deja al control deslizante porque en
+   * Arrastrar el dedo por las ondas. No se deja al control deslizante porque en
    * iOS solo responde si se toca justo el tirador.
    */
   #bindWave() {
     const area = $('seekArea');
-    const positionUnder = (event) => {
-      const { left, width } = $('seekWave').getBoundingClientRect();
-      return positionAt(this.wave.bars, (event.clientX - left) / width, this.text.length);
-    };
+    const positionUnder = ({ clientX }) =>
+      Math.min(this.text.length - 1, Math.floor(this.wave.progressAt(clientX) * this.text.length));
     // Al arrastrar solo se enseña el destino; al soltar se salta a él.
     area.onpointerdown = (event) => {
       if (!this.#sentences.length) return;
       area.setPointerCapture(event.pointerId);
-      this.#showProgress(positionUnder(event));
+      area.classList.add('dragging');
+      this.#showProgress(positionUnder(event), { instant: true });
     };
     area.onpointermove = (event) => {
-      if (area.hasPointerCapture(event.pointerId)) this.#showProgress(positionUnder(event));
+      if (area.hasPointerCapture(event.pointerId)) this.#showProgress(positionUnder(event), { instant: true });
     };
     area.onpointerup = (event) => {
       if (area.hasPointerCapture(event.pointerId)) this.goToPosition(positionUnder(event));
     };
     area.onpointercancel = () => this.#showProgress();
+    area.onlostpointercapture = () => area.classList.remove('dragging');
   }
 
   // --- Lectura ---
@@ -141,10 +139,9 @@ export class ReaderView {
     this.textView.render(paragraphs, this.lang);
     this.player.load(sentences, sentenceAt(sentences, position));
 
-    this.wave.draw(this.#doc.text, MAX_BARS);
     for (const id of ['play', 'previous', 'next', 'seek']) $(id).disabled = !sentences.length;
     this.textView.highlight(this.player.index);
-    this.#showProgress();
+    this.#showProgress(this.position, { instant: true });
   }
 
   #playFrom(index) {
@@ -165,10 +162,10 @@ export class ReaderView {
     this.onSentence();
   }
 
-  #showProgress(position = this.position) {
+  #showProgress(position = this.position, options) {
     const { length } = this.text;
     const percent = percentRead(position, length);
-    this.wave.showPosition(position);
+    this.wave.setProgress(length ? position / length : 0, options);
     $('seek').value = percent;
     $('seek').setAttribute('aria-valuetext', `${percent} %`);
     $('percent').textContent = `${percent} %`;
@@ -179,6 +176,7 @@ export class ReaderView {
     const { playing } = this.player;
     $('play').classList.toggle('playing', playing);
     $('play').setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
+    this.wave.setPlaying(playing);
     keepScreenOn(playing);
   }
 
