@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  detectLanguage, formatRate, normalizeText, parseText, percentRead, sentenceAt, timeLeft, titleFrom,
+  decodeText, detectLanguage, formatRate, normalizeText, parseText, percentRead, sentenceAt, timeLeft,
+  titleFrom,
 } from '../js/text.js';
 
 test('detecta el idioma', () => {
@@ -51,4 +52,15 @@ test('formatea progreso, tiempo y velocidad', () => {
   assert.equal(timeLeft(14.5 * 60 * 10, 2), '~5 min');
   assert.equal(timeLeft(14.5 * 60 * 119.8, 1), '~2 h 0 min');
   assert.equal(formatRate(1.2), '1,2×');
+});
+
+test('reconoce la codificación de un archivo de texto', () => {
+  const decode = (...bytes) => decodeText(Uint8Array.from(bytes.flatMap((part) => [...Buffer.from(part)])).buffer);
+  assert.equal(decode('Año “nuevo”'), 'Año “nuevo”');
+  assert.equal(decode([0xef, 0xbb, 0xbf], 'Año'), 'Año');
+  assert.equal(decode([0x93], 'A', [0xf1], 'o', [0x94]), '“Año”'); // Windows-1252
+  assert.equal(decode([0xff, 0xfe], Buffer.from('Año', 'utf16le')), 'Año');
+  assert.equal(decode([0xfe, 0xff], Buffer.from('Año', 'utf16le').swap16()), 'Año');
+  assert.equal(decode('áéí', [0xff]), 'áéí\ufffd'); // UTF-8 con un byte dañado
+  assert.equal(decode(), '');
 });

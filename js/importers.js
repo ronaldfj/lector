@@ -4,7 +4,7 @@
 import { extractChapters } from './chapters.js';
 import { readEpubText } from './epub.js';
 import { htmlToText } from './html-text.js';
-import { normalizeText } from './text.js';
+import { decodeText, normalizeText } from './text.js';
 
 /** Error cuyo mensaje se puede enseñar tal cual al usuario. */
 export class ImportError extends Error {}
@@ -15,9 +15,9 @@ const READERS = {
   docx: readDocx,
   html: readHtml,
   htm: readHtml,
-  txt: (file) => file.text(),
-  md: (file) => file.text(),
-  csv: (file) => file.text(),
+  txt: readText,
+  md: readText,
+  csv: readText,
 };
 
 /** @param onProgress (mensaje) => avance de los archivos largos */
@@ -100,13 +100,17 @@ function joinPdfItems(items) {
   return text;
 }
 
+async function readText(file) {
+  return decodeText(await file.arrayBuffer());
+}
+
 async function readDocx(file) {
   const mammoth = await loadLibrary('mammoth.browser.min.js', 'mammoth');
   return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
 }
 
 async function readHtml(file) {
-  return htmlToText(await file.text());
+  return htmlToText(await readText(file));
 }
 
 async function readEpub(file) {
