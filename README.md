@@ -62,15 +62,7 @@ npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en pac
 
 Son voces libres de [Piper](https://huggingface.co/rhasspy/piper-voices) que generan el audio en el propio dispositivo. Al descargar la primera se guardan también 29 MB del motor (`vendor/piper/`); después funcionan sin conexión. Para añadir otra, basta con una línea en `NATURAL_VOICES`, en `js/natural-voices.js`.
 
-| Componente | Licencia |
-| --- | --- |
-| Voz `es_ES-davefx-medium` | CC0 |
-| Voz `es_ES-sharvard-medium` | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/); datos: [corpus Sharvard, Universidad de Edimburgo](https://datashare.ed.ac.uk/handle/10283/574) |
-| Voz `es_MX-claude-high` | Apache 2.0 |
-| Voz `en_US-ljspeech-medium` | Dominio público |
-| Voz `es_MX-ald-medium` | [Unlicense](http://unlicense.org) |
-| [piper-wasm](https://www.npmjs.com/package/@diffusionstudio/piper-wasm) 1.0.0 (`piper_phonemize`) | MIT; incluye [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL 3.0 |
-| ONNX Runtime Web 1.18.0 | MIT |
+La licencia y el origen de cada voz y del motor están en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Voces de Google
 
@@ -83,3 +75,11 @@ Son opcionales. Cada persona conecta en Ajustes su clave de un proyecto de Googl
 - Las voces de Apple se callan en modo silencio y al apagar la pantalla. Las naturales suenan como música.
 - Safari decide qué voces ofrece a las páginas web; no siempre incluye las descargadas ni las de Siri.
 - Los PDF escaneados no contienen texto y no se pueden leer.
+
+## Licencia
+
+Copyright © 2026 ronaldfj.
+
+Lector es software libre: puedes redistribuirlo y modificarlo según la Licencia Pública General de GNU publicada por la Free Software Foundation, en su versión 3 o, si lo prefieres, en cualquier versión posterior. Se distribuye sin ninguna garantía. El texto completo está en [LICENSE](LICENSE).
+
+Los componentes de `vendor/` y `fonts/` conservan sus propias licencias, detalladas en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). El motor de las voces naturales incluye espeak-ng, bajo GPL 3.0 o posterior; su código fuente está en [vendor/piper/FUENTE.md](vendor/piper/FUENTE.md).
