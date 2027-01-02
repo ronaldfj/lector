@@ -22,5 +22,4 @@ El repositorio no contiene las voces. La app las descarga de [Piper](https://hug
 | `es_ES-davefx-medium` | [davefx](https://github.com/OHF-Voice/voice-datasets), CC0 | rdh, CC0 |
 | `es_ES-sharvard-medium` | [Corpus Sharvard, Universidad de Edimburgo](https://datashare.ed.ac.uk/handle/10283/574), [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) | [Hi-Fi TTS](https://www.openslr.org/109/), lectora 92 (Cori Samuel), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `es_MX-claude-high` | [HirCoir](https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish), Apache 2.0 | No documentada |
-| `es_MX-ald-medium` | [Ald](https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset), [Unlicense](http://unlicense.org) | rdh, CC0 |
 | `en_US-ljspeech-medium` | [LJ Speech](https://keithito.com/LJ-Speech-Dataset/), dominio público | Entrenada desde cero |

@@ -10,6 +10,7 @@ import { ImportError, importFile } from './importers.js';
 import { setupBackup } from './backup-view.js';
 import { setupChapters } from './chapters-view.js';
 import { renderLibrary } from './library-view.js';
+import { deleteRetiredVoices } from './natural-voices.js';
 import { ReaderView } from './reader-view.js';
 import { SettingsView } from './settings-view.js';
 import { setupSleepTimer } from './sleep-view.js';
@@ -27,6 +28,7 @@ const sleepTimer = setupSleepTimer(reader, stopReading);
 const settings = new SettingsView(reader);
 setupChapters(reader);
 setupBackup(() => showLibrary());
+deleteRetiredVoices().catch(console.error);
 
 /** Detiene la lectura y dice si estaba sonando. */
 function stopReading() {

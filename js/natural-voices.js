@@ -36,7 +36,6 @@ export const NATURAL_VOICES = [
   createVoice('es_ES-sharvard-medium', 'Sharvard, hombre', 'es-ES', 'es/es_ES/sharvard/medium', 76_753_841, 0),
   createVoice('es_ES-sharvard-medium', 'Sharvard, mujer', 'es-ES', 'es/es_ES/sharvard/medium', 76_753_841, 1),
   createVoice('es_MX-claude-high', 'Natural de México', 'es-MX', 'es/es_MX/claude/high', 63_122_309),
-  createVoice('es_MX-ald-medium', 'Ald', 'es-MX', 'es/es_MX/ald/medium', 63_221_984),
   createVoice('en_US-ljspeech-medium', 'Natural de EE. UU.', 'en-US', 'en/en_US/ljspeech/medium', 63_531_379),
 ];
 
@@ -78,6 +77,20 @@ export async function deleteVoice(voice) {
   const cache = await caches.open(CACHE);
   await cache.delete(voice.modelUrl);
   await cache.delete(configUrl(voice));
+  if (!prefs.naturalVoices.length) await caches.delete(CACHE); // también el motor
+}
+
+/** Borra los modelos descargados que ya no se ofrecen: nadie podría quitarlos desde Ajustes. */
+export async function deleteRetiredVoices() {
+  const isOffered = (id) => NATURAL_VOICES.some((voice) => voice.modelId === id);
+  const retired = prefs.naturalVoices.filter((id) => !isOffered(id));
+  if (!retired.length) return;
+  const cache = await caches.open(CACHE);
+  for (const { url } of await cache.keys()) {
+    if (retired.some((id) => url.includes(`/${id}.onnx`))) await cache.delete(url);
+  }
+  prefs.naturalVoices = prefs.naturalVoices.filter(isOffered);
+  savePrefs();
   if (!prefs.naturalVoices.length) await caches.delete(CACHE); // también el motor
 }
 
