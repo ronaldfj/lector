@@ -69,6 +69,20 @@ export function sentenceAt(sentences, position) {
   return Math.max(0, index);
 }
 
+/** Texto de un archivo en UTF-8, en UTF-16 o con la codificación antigua de Windows. */
+export function decodeText(buffer) {
+  const [first, second] = new Uint8Array(buffer);
+  if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(buffer);
+  if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(buffer);
+
+  const text = new TextDecoder().decode(buffer);
+  const unreadable = text.match(/\ufffd/g)?.length ?? 0;
+  const special = text.match(/[^\x00-\x7f]/g)?.length ?? 0;
+  // Un UTF-8 con algún byte dañado conserva bien la mayoría de los acentos.
+  const isUtf8 = unreadable === 0 || special - unreadable > unreadable;
+  return isUtf8 ? text : new TextDecoder('windows-1252').decode(buffer);
+}
+
 /** Limpia los espacios y saltos de línea sobrantes de un archivo importado. */
 export function normalizeText(text) {
   return text

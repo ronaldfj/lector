@@ -13,7 +13,7 @@ export async function readEpubText(zip) {
 
   let text = '';
   for (const path of book.pages) {
-    const html = removeMarkerCharacters(await zip.file(path).async('string'));
+    const html = removeMarkerCharacters(await readPage(zip, path));
     const entries = contents.filter((entry) => entry.path === path);
     text += `${htmlToText(html, (page) => markChapters(page, entries, contents.length > 0))}\n`;
   }
@@ -56,13 +56,13 @@ async function readContents({ zip, navPath, ncxPath }) {
 }
 
 async function readNav(zip, path) {
-  const page = new DOMParser().parseFromString(await zip.file(path).async('string'), 'text/html');
+  const page = new DOMParser().parseFromString(await readPage(zip, path), 'text/html');
   const navs = [...page.querySelectorAll('nav')];
   const nav = navs.find((element) => element.getAttribute('epub:type')?.includes('toc')) ?? navs[0];
   return [...(nav?.querySelectorAll('li > a[href]') ?? [])]
     .map((link) => ({
       title: cleanTitle(link.textContent),
-      level: countAncestors(link, 'ol', nav) - 1,
+      level: Math.max(0, countAncestors(link, ['ol', 'ul'], nav) - 1),
       ...resolveLink(path, link.getAttribute('href')),
     }))
     .filter((entry) => entry.title);
@@ -73,16 +73,16 @@ async function readNcx(zip, path) {
   return elements(ncx, 'navPoint')
     .map((point) => ({
       title: cleanTitle(elements(point, 'text')[0]?.textContent ?? ''),
-      level: countAncestors(point, 'navPoint', ncx),
+      level: countAncestors(point, ['navPoint'], ncx),
       ...resolveLink(path, elements(point, 'content')[0].getAttribute('src')),
     }))
     .filter((entry) => entry.title);
 }
 
-function countAncestors(element, name, limit) {
+function countAncestors(element, names, limit) {
   let count = 0;
   for (let parent = element.parentNode; parent && parent !== limit; parent = parent.parentNode) {
-    if (parent.localName === name) count++;
+    if (names.includes(parent.localName)) count++;
   }
   return count;
 }
@@ -108,6 +108,15 @@ function markChapters(page, entries, hasContents) {
 }
 
 // --- Utilidades ---
+
+/**
+ * Las páginas son XHTML, pero se leen como HTML, que admite libros mal formados.
+ * En HTML, `<title/>` no se cierra solo y ocultaría el resto de la página.
+ */
+async function readPage(zip, path) {
+  const xhtml = await zip.file(path).async('string');
+  return xhtml.replace(/<(title|script|style|textarea|iframe)(\s[^<>]*)?\/>/gi, '<$1$2></$1>');
+}
 
 async function readXml(zip, path) {
   return new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');

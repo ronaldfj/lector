@@ -12,13 +12,23 @@ Añade tus textos desde la app ya instalada: Safari y la app instalada guardan s
 
 ## Desarrollo
 
-No hay dependencias que instalar ni compilación.
+La app no tiene dependencias ni compilación. Solo las pruebas de importación necesitan instalar algo: un navegador.
 
 ```sh
 npm start          # abre http://localhost:8080
-npm test           # pruebas de la lógica de texto y del service worker
+npm test           # pruebas de la lógica, del reproductor y del service worker
 npm run build:sw   # obligatorio antes de publicar; antes, sube "version" en package.json
 ```
+
+Pruebas de importación (PDF, Word y EPUB) en un navegador real:
+
+```sh
+npm ci
+npx playwright-core install chromium   # solo la primera vez
+npm run test:browser                   # con BROWSER=webkit usa el motor de Safari
+```
+
+GitHub Actions corre todas las pruebas en cada push y pull request (`.github/workflows/tests.yml`).
 
 `build:sw` cambia la versión de `sw.js`. Sin ese paso, los dispositivos instalados seguirían con la copia antigua. La versión nueva aparece la segunda vez que se abre la app.
 
