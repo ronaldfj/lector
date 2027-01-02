@@ -77,7 +77,9 @@ La licencia y el origen de cada voz y del motor están en [THIRD-PARTY-NOTICES.m
 
 ## Voces de Google
 
-Son opcionales. Cada persona conecta en Ajustes su clave de un proyecto de Google Cloud o Firebase con facturación. **Nunca escribas una clave en el código: el repositorio es público.** Conviene restringirla a la API Cloud Text-to-Speech y a la web `https://ronaldfj.github.io/*`.
+Son opcionales. Cada persona conecta en Ajustes su clave de un proyecto de Google Cloud o Firebase con facturación. **Nunca escribas una clave en el código: el repositorio es público.** Conviene restringirla a la API Cloud Text-to-Speech y a la web `https://ronaldfj.github.io/*`. No añadas `/lector/`: el navegador solo envía el dominio y Google rechazaría la clave.
+
+La clave y los textos se guardan en el navegador, y cualquier otra página de `ronaldfj.github.io` podría leerlos. Por eso conviene no publicar más páginas en esa cuenta.
 
 `js/google-voices.js` corta el uso al 90 % de la [cuota gratuita](https://cloud.google.com/text-to-speech/pricing) de cada mes. Solo cuenta lo que gasta cada dispositivo.
 
