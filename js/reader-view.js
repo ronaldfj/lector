@@ -10,11 +10,8 @@ import { currentVoice } from './voices.js';
 import { keepScreenOn } from './wake-lock.js';
 import { Player } from './player.js';
 import { TextView } from './text-view.js';
-import { positionAt } from './outline.js';
-import { Wave } from './wave.js';
 
 const SAVE_DELAY = 500;
-const MAX_BARS = 56; // las que caben en la onda sin que se junten
 
 export class ReaderView {
   lang = 'es';
@@ -26,7 +23,6 @@ export class ReaderView {
   /** @param onSentence () => se pasó a otra frase */
   constructor({ onSentence }) {
     this.onSentence = onSentence;
-    this.wave = new Wave($('seekWave'));
     this.textView = new TextView((index) => this.#playFrom(index));
     this.player = new Player({
       getVoice: (excludedEngines) => currentVoice(this.lang, excludedEngines),
@@ -98,7 +94,7 @@ export class ReaderView {
     $('previous').onclick = () => this.#skip(-1);
     $('next').onclick = () => this.#skip(1);
     $('seek').onchange = () => this.goToPosition((Number($('seek').value) / 100) * this.text.length);
-    this.#bindWave();
+    this.#bindSeekBar();
     $('editToggle').onclick = () => this.#toggleEditing();
     $('editor').oninput = () => this.#changeText($('editor').value);
     $('docTitle').oninput = () => this.#changeTitle($('docTitle').value);
@@ -108,19 +104,21 @@ export class ReaderView {
   }
 
   /**
-   * Arrastrar el dedo por la onda. No se deja al control deslizante porque en
+   * Arrastrar el dedo por la barra. No se deja al control deslizante porque en
    * iOS solo responde si se toca justo el tirador.
    */
-  #bindWave() {
+  #bindSeekBar() {
     const area = $('seekArea');
     const positionUnder = (event) => {
-      const { left, width } = $('seekWave').getBoundingClientRect();
-      return positionAt(this.wave.bars, (event.clientX - left) / width, this.text.length);
+      const { left, width } = $('seekTrack').getBoundingClientRect();
+      const point = Math.min(Math.max((event.clientX - left) / width, 0), 1);
+      return Math.min(this.text.length - 1, Math.floor(point * this.text.length));
     };
     // Al arrastrar solo se enseña el destino; al soltar se salta a él.
     area.onpointerdown = (event) => {
       if (!this.#sentences.length) return;
       area.setPointerCapture(event.pointerId);
+      area.classList.add('dragging');
       this.#showProgress(positionUnder(event));
     };
     area.onpointermove = (event) => {
@@ -130,6 +128,7 @@ export class ReaderView {
       if (area.hasPointerCapture(event.pointerId)) this.goToPosition(positionUnder(event));
     };
     area.onpointercancel = () => this.#showProgress();
+    area.onlostpointercapture = () => area.classList.remove('dragging');
   }
 
   // --- Lectura ---
@@ -141,7 +140,6 @@ export class ReaderView {
     this.textView.render(paragraphs, this.lang);
     this.player.load(sentences, sentenceAt(sentences, position));
 
-    this.wave.draw(this.#doc.text, MAX_BARS);
     for (const id of ['play', 'previous', 'next', 'seek']) $(id).disabled = !sentences.length;
     this.textView.highlight(this.player.index);
     this.#showProgress();
@@ -168,7 +166,7 @@ export class ReaderView {
   #showProgress(position = this.position) {
     const { length } = this.text;
     const percent = percentRead(position, length);
-    this.wave.showPosition(position);
+    $('seekFill').style.width = `${length ? (position / length) * 100 : 0}%`;
     $('seek').value = percent;
     $('seek').setAttribute('aria-valuetext', `${percent} %`);
     $('percent').textContent = `${percent} %`;

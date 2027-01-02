@@ -63,8 +63,42 @@
 
 #playerBar > * { max-width: 520px; margin-inline: auto; }
 
-#seekArea { position: relative; cursor: pointer; touch-action: none; }
-#seekWave { gap: 3px; height: 72px; }
+/* La barra es fina, pero se puede tocar en todo el alto de #seekArea. */
+#seekArea { position: relative; display: flex; align-items: center; height: 44px; cursor: pointer; touch-action: none; }
+#seekTrack { width: 100%; height: 6px; border-radius: 7px; background: var(--rest); transition: height .2s ease; }
+
+#seekFill {
+  position: relative;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width .6s cubic-bezier(.25, .8, .35, 1); /* se desliza de una frase a otra */
+}
+
+#seekFill::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--background);
+  transform: translateY(-50%);
+  transition: transform .2s ease;
+}
+
+/* Al arrastrar, la barra engorda y sigue al dedo sin retraso. */
+.dragging #seekTrack { height: 12px; }
+.dragging #seekFill { transition: none; }
+.dragging #seekFill::after { transform: translateY(-50%) scale(1.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  #seekTrack, #seekFill, #seekFill::after { transition: none; }
+}
+
 #seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 #seekArea:has(#seek:focus-visible) { outline: 3px solid var(--accent); outline-offset: 4px; }
 
@@ -125,6 +159,6 @@
 /* iPhone en horizontal: reproductor más bajo para dejar sitio al texto. */
 @media (max-height: 480px) {
   #playerBar { padding-top: 2px; }
-  #seekWave { height: 34px; }
+  #seekArea { height: 34px; }
   .play-button { height: 50px; }
 }
