@@ -91,7 +91,7 @@ svg .stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-lineca
 #toast {
   position: fixed;
   z-index: 5;
-  bottom: calc(var(--safe-bottom) + 228px); /* encima del reproductor */
+  bottom: calc(var(--safe-bottom) + 248px); /* encima del reproductor */
   left: 16px;
   right: 16px;
   display: flex;

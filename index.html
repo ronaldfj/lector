@@ -74,8 +74,17 @@
     <footer id="playerBar">
       <button id="followAgain" class="button" hidden>Volver a la lectura</button>
       <div id="seekArea">
-        <div id="seekTrack"><div id="seekFill"></div></div>
-        <!-- Invisible: para VoiceOver y teclado. Con el dedo se usa la barra. -->
+        <svg id="seekWave" aria-hidden="true">
+          <linearGradient id="flowColor" gradientUnits="userSpaceOnUse">
+            <stop offset="0" class="flow-done"/>
+            <stop offset="1" class="flow-rest"/>
+          </linearGradient>
+          <path class="flow-line"/>
+          <path class="flow-line"/>
+          <path class="flow-line"/>
+          <circle class="flow-dot" r="7"/>
+        </svg>
+        <!-- Invisible: para VoiceOver y teclado. Con el dedo se usan las ondas. -->
         <input id="seek" type="range" min="0" max="100" value="0" aria-label="Posición en el texto">
       </div>
       <div class="progress-labels">
